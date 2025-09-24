@@ -165,10 +165,10 @@ int main(int argc, char **argv)
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = 16000;
+    nx = ny = 1000;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
-    sampling_rate = 0; // don't save results
+    sampling_rate = 5; // don't save results
     break;
   default:
     printf("Error: unknown problem id %d\n", problem_id);
@@ -200,16 +200,16 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    for(int i = 0; i < nx; i++) {
-      for(int j = 0; j < ny - 1; j++) {
+    for(int j = 0; j < ny - 1; j++) {
+      for(int i = 0; i < nx; i++) {
         double hx_ij =
           GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
         SET(&hx, i, j, hx_ij);
       }
     }
     double chx = dt / (dx * mu);
-    for(int i = 0; i < nx - 1; i++) {
-      for(int j = 0; j < ny; j++) {
+    for(int j = 0; j < ny; j++) {
+      for(int i = 0; i < nx - 1; i++) {
         double hy_ij =
           GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
         SET(&hy, i, j, hy_ij);
@@ -218,8 +218,8 @@ int main(int argc, char **argv)
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int i = 1; i < nx - 1; i++) {
-      for(int j = 1; j < ny - 1; j++) {
+    for(int j = 1; j < ny - 1; j++) {
+      for(int i = 1; i < nx - 1; i++) {
         double ez_ij = GET(&ez, i, j) +
                        cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
                        cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));

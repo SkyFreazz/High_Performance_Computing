@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+#include <mpi.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -141,12 +142,48 @@ int write_manifest_vtk(const char *name, double dt, int nt, int sampling_rate,
   return 0;
 }
 
+// In order to get the best partitioning, we need to minimize the perimeter of each partition
+// The minimization of the perimeter is equivalent to approach a square shape for each partition => ratio = 1
+int* partition_domain(int ny, int nx, int num_ranks)
+{
+  int partitions[2];
+  partitions[0] = 1;
+  partitions[1] = num_ranks;
+  best_ration = INFINITY;
+  num_div = int(sqrt(num_ranks));
+
+  for (int px = 2; px <= num_div; px++) {
+    if (num_ranks % px == 0) {
+      int py = num_ranks / px;
+      double ratio = (double)(nx / px) / (double)(ny / py);
+      if (ratio < 1.0) {
+        ratio = 1.0 / ratio;
+      }
+      if (ratio < best_ration) {
+        best_ration = ratio;
+        partitions[0] = px;
+        partitions[1] = py;
+      }
+    }
+  }
+
+  return partitions;
+}
+
 int main(int argc, char **argv)
 {
+  MPI_Init(&argc, &argv);
+
   if(argc != 2) {
     printf("Usage: %s problem_id\n", argv[0]);
     return 1;
   }
+
+  int num_ranks;
+  MPI_Comm_size(MPI_COMM_WORLD, &num_ranks);
+
+  int rank;
+  MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
   double dx = 1., dy = 1., dt = 1.;
   int nx = 1, ny = 1, nt = 1, sampling_rate = 1;
@@ -175,15 +212,51 @@ int main(int argc, char **argv)
     return 1;
   }
 
+  int partitions[2] = partition_domain(ny, nx, num_ranks);
+  int px = partitions[0];
+  int py = partitions[1];
+
+  int rx = nx % px;   // Remainder in x direction (x rows)
+  int ry = ny % py;   // Remainder in y direction (y columns)
+
+  int start_x = 0;
+  int start_y = 0;
+  int end_x = 0;
+  int end_y = 0;
+
+  if(rank < px) { // First row of processes
+    start_y = 1;
+  }
+
+  if(rank % px == 0) { // First column of processes
+    start_x = 1;
+  }
+
+  if(rank % px == px - 1) { // Last column of processes
+    end_x = 1;
+  }
+
+  if(rank >= px * (py - 1)) { // Last row of processes
+    end_y = 1;
+  }
+
+  const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
+  const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
+  const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
+  const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
+
+  int subdom_nx = nx / px;
+  int subdom_ny = ny / py;
+
   printf("Solving problem %d:\n", problem_id);
   printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
          dx * nx, dy * ny, dx, dy, nx, ny);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ez, hx, hy;
-  if(init_data(&ez, "ez", nx, ny, dx, dy, 0.) ||
-     init_data(&hx, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy, "hy", nx - 1, ny, dx, dy, 0.)) {
+  if(init_data(&ez, "ez", subdom_nx, subdom_ny, dx, dy, 0.) ||
+     init_data(&hx, "hx", subdom_nx, subdom_ny - 1, dx, dy, 0.) ||
+     init_data(&hy, "hy", subdom_nx - 1, subdom_ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -200,16 +273,16 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    for(int j = 0; j < ny - 1; j++) {
-      for(int i = 0; i < nx; i++) {
+    for(int j = 0; j < subdom_ny - 1; j++) {
+      for(int i = 0; i < subdom_nx; i++) {
         double hx_ij =
           GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
         SET(&hx, i, j, hx_ij);
       }
     }
     double chx = dt / (dx * mu);
-    for(int j = 0; j < ny; j++) {
-      for(int i = 0; i < nx - 1; i++) {
+    for(int j = 0; j < subdom_ny; j++) {
+      for(int i = 0; i < subdom_nx - 1; i++) {
         double hy_ij =
           GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
         SET(&hy, i, j, hy_ij);
@@ -218,8 +291,8 @@ int main(int argc, char **argv)
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int j = 1; j < ny - 1; j++) {
-      for(int i = 1; i < nx - 1; i++) {
+    for(int j = 1; j < subdom_ny - 1; j++) {
+      for(int i = 1; i < subdom_nx - 1; i++) {
         double ez_ij = GET(&ez, i, j) +
                        cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
                        cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));

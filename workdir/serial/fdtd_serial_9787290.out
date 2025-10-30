@@ -1,0 +1,44 @@
+Solving problem 2:
+ - space 15.625m x 15.625m (dx=0.003125, dy=0.003125; nx=5000, ny=5000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+[nic5-w070:1741570:0:1741570] Caught signal 11 (Segmentation fault: address not mapped to object at address (nil))
+Solving problem 2:
+ - space 15.625m x 15.625m (dx=0.003125, dy=0.003125; nx=5000, ny=5000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+[nic5-w070:1741571:0:1741571] Caught signal 11 (Segmentation fault: address not mapped to object at address (nil))
+Solving problem 2:
+ - space 15.625m x 15.625m (dx=0.003125, dy=0.003125; nx=5000, ny=5000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+==== backtrace (tid:1741570) ====
+ 0 0x000000000004eb80 killpg()  ???:0
+=================================
+[nic5-w070:1741570] *** Process received signal ***
+[nic5-w070:1741570] Signal: Segmentation fault (11)
+[nic5-w070:1741570] Signal code:  (-6)
+[nic5-w070:1741570] Failing at address: 0x2dde18001a9302
+[nic5-w070:1741570] [ 0] /lib64/libpthread.so.0(+0x12cf0)[0x1470612b1cf0]
+[nic5-w070:1741570] *** End of error message ***
+==== backtrace (tid:1741571) ====
+ 0 0x000000000004eb80 killpg()  ???:0
+=================================
+[nic5-w070:1741571] *** Process received signal ***
+[nic5-w070:1741571] Signal: Segmentation fault (11)
+[nic5-w070:1741571] Signal code:  (-6)
+[nic5-w070:1741571] Failing at address: 0x2dde18001a9303
+[nic5-w070:1741571] [ 0] /lib64/libpthread.so.0(+0x12cf0)[0x1459c54cdcf0]
+[nic5-w070:1741571] *** End of error message ***
+[nic5-w004:2474343:0:2474343] Caught signal 11 (Segmentation fault: address not mapped to object at address (nil))
+==== backtrace (tid:2474343) ====
+ 0 0x000000000004eb80 killpg()  ???:0
+=================================
+[nic5-w004:2474343] *** Process received signal ***
+[nic5-w004:2474343] Signal: Segmentation fault (11)
+[nic5-w004:2474343] Signal code:  (-6)
+[nic5-w004:2474343] Failing at address: 0x2dde180025c167
+[nic5-w004:2474343] [ 0] /lib64/libpthread.so.0(+0x12cf0)[0x149f98301cf0]
+[nic5-w004:2474343] *** End of error message ***
+srun: error: nic5-w070: tasks 1-2: Segmentation fault (core dumped)
+srun: error: nic5-w004: task 0: Segmentation fault (core dumped)
+slurmstepd: error:  mpi/pmix_v3: _errhandler: nic5-w070 [1]: pmixp_client_v2.c:212: Error handler invoked: status = -25, source = [slurm.pmix.9787290.0:1]
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+srun: error: nic5-w070: task 3: Killed

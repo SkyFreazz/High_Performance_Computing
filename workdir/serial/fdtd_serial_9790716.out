@@ -1,0 +1,5 @@
+Solving problem 1:
+ - space 3.125m x 3.125m (dx=0.00625, dy=0.00625; nx=500, ny=500)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Computing time step 50/500 (ETA: 0.335394 seconds)     Computing time step 100/500 (ETA: 0.2861 seconds)     Computing time step 150/500 (ETA: 0.245499 seconds)     Computing time step 200/500 (ETA: 0.207095 seconds)     Computing time step 250/500 (ETA: 0.171285 seconds)     Computing time step 300/500 (ETA: 0.136642 seconds)     Computing time step 350/500 (ETA: 0.102167 seconds)     Computing time step 400/500 (ETA: 0.06809 seconds)     Computing time step 450/500 (ETA: 0.0339974 seconds)     
+Done: 0.339376 seconds (368.323 MUpdates/s)

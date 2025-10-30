@@ -207,7 +207,7 @@ int main(int argc, char **argv)
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 500;
+    nx = ny = 20;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
@@ -232,17 +232,17 @@ int main(int argc, char **argv)
   int rx = nx % px;   // Remainder in x direction (x rows)
   int ry = ny % py;   // Remainder in y direction (y columns)
 
-  bool start_x = false;
-  bool start_y = false;
-  int end_x = false;
-  int end_y = false;
+  int start_x = 0;
+  int start_y = 0;
+  int end_x = 0;
+  int end_y = 0;
 
   if(rank < px) { // First row of processes
-    start_y = true;
+    start_y = 1;
   }
 
   if(rank % px == 0) { // First column of processes
-    start_x = true;
+    start_x = 1;
   }
 
   if(rank % px == px - 1) { // Last column of processes
@@ -253,9 +253,9 @@ int main(int argc, char **argv)
     end_y = 1;
   }
 
-  const int left_rank  = !start_x ? rank - 1 : MPI_PROC_NULL;
+  const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
   const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
-  const int top_rank  = !start_y ? rank - px : MPI_PROC_NULL;
+  const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
   const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
 
   int subdom_nx = nx / px + (rank / px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
@@ -295,11 +295,11 @@ int main(int argc, char **argv)
     get_row(row_buffer, &ez, 0);   // Get the first row to send to the top neighbor
     get_col(col_buffer, &ez, 0);   // Get the first column to send to the left neighbor
 
-    MPI_Isend(&row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
-    MPI_Irecv(&recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+    MPI_Isend(row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
-    MPI_Isend(&col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
-    MPI_Irecv(&recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
+    MPI_Isend(col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
     // update hx and hy
     double chy = dt / (dy * mu);
@@ -342,11 +342,11 @@ int main(int argc, char **argv)
     get_row(row_buffer, &hx, subdom_ny - end_y - 1);   // Get the last row to send to the bottom neighbor
     get_col(col_buffer, &hy, subdom_nx - end_x- 1);   // Get the last column to send to the right neighbor
 
-    MPI_Isend(&row_buffer, subdom_nx - end_x, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
-    MPI_Irecv(&recv_row_buffer, subdom_nx - end_x, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+    MPI_Isend(row_buffer, subdom_nx - end_x, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, subdom_nx - end_x, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
-    MPI_Isend(&col_buffer, subdom_ny - end_y, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
-    MPI_Irecv(&recv_col_buffer, subdom_ny - end_y, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
+    MPI_Isend(col_buffer, subdom_ny - end_y, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(recv_col_buffer, subdom_ny - end_y, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
@@ -390,17 +390,22 @@ int main(int argc, char **argv)
       SET(&ez, 0, 0, ez_00);
     }
 
-    // impose source
-    double t = n * dt;
-    switch(problem_id) {
-    case 1:
-    case 2:
-      // sinusoidal excitation at 2.4 GHz in the middle of the domain
-      SET(&ez, nx / 2, ny / 2, sin(2. * M_PI * 2.4e9 * t));
-      break;
-    default:
-      printf("Error: unknown source\n");
-      break;
+    center_x = nx / 2;
+    center_y = ny / 2;
+    
+    if (rank == ) {
+      // impose source
+      double t = n * dt;
+      switch(problem_id) {
+      case 1:
+      case 2:
+        // sinusoidal excitation at 2.4 GHz in the middle of the domain
+        SET(&ez, subdom_nx / 2, subdom_ny / 2, sin(2. * M_PI * 2.4e9 * t));
+        break;
+      default:
+        printf("Error: unknown source\n");
+        break;
+      }
     }
 
     // output step data in VTK format

@@ -405,16 +405,18 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ez, n, 0);
+      write_data_vtk(&ez, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
   }
 
-  // write VTK manifest, linking to individual step data files
-  write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
-  // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
-  // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
+  if (rank == 0) {
+    // write VTK manifest, linking to individual step data files
+    write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
+    // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
+    // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
+  }
 
   double time = GET_TIME() - start;
   printf("\nDone: %g seconds (%g MUpdates/s)\n", time,

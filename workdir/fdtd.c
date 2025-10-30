@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 #include <mpi.h>
+#include <stdbool.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -144,13 +145,12 @@ int write_manifest_vtk(const char *name, double dt, int nt, int sampling_rate,
 
 // In order to get the best partitioning, we need to minimize the perimeter of each partition
 // The minimization of the perimeter is equivalent to approach a square shape for each partition => ratio = 1
-int* partition_domain(int ny, int nx, int num_ranks)
+void partition_domain(int* partitions, int ny, int nx, int num_ranks)
 {
-  int partitions[2];
   partitions[0] = 1;
   partitions[1] = num_ranks;
-  best_ration = INFINITY;
-  num_div = int(sqrt(num_ranks));
+  double best_ration = INFINITY;
+  int num_div = (int)(sqrt(num_ranks));
 
   for (int px = 2; px <= num_div; px++) {
     if (num_ranks % px == 0) {
@@ -166,8 +166,6 @@ int* partition_domain(int ny, int nx, int num_ranks)
       }
     }
   }
-
-  return partitions;
 }
 
 void get_row(double *buffer, struct data *data, int j)
@@ -226,24 +224,25 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  int partitions[2] = partition_domain(ny, nx, num_ranks);
+  int* partitions = malloc(2 * sizeof(int));
+  partition_domain(partitions, ny, nx, num_ranks);
   int px = partitions[0];
   int py = partitions[1];
 
   int rx = nx % px;   // Remainder in x direction (x rows)
   int ry = ny % py;   // Remainder in y direction (y columns)
 
-  int start_x = 0;
-  int start_y = 0;
-  int end_x = 0;
-  int end_y = 0;
+  bool start_x = false;
+  bool start_y = false;
+  int end_x = false;
+  int end_y = false;
 
   if(rank < px) { // First row of processes
-    start_y = 1;
+    start_y = true;
   }
 
   if(rank % px == 0) { // First column of processes
-    start_x = 1;
+    start_x = true;
   }
 
   if(rank % px == px - 1) { // Last column of processes
@@ -254,9 +253,9 @@ int main(int argc, char **argv)
     end_y = 1;
   }
 
-  const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
+  const int left_rank  = !start_x ? rank - 1 : MPI_PROC_NULL;
   const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
-  const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
+  const int top_rank  = !start_y ? rank - px : MPI_PROC_NULL;
   const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
 
   int subdom_nx = nx / px + (rank / px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
@@ -290,18 +289,21 @@ int main(int argc, char **argv)
       fflush(stdout);
     }
 
+    MPI_Request row_requests[2];
+    MPI_Request col_requests[2];
+
     get_row(row_buffer, &ez, 0);   // Get the first row to send to the top neighbor
     get_col(col_buffer, &ez, 0);   // Get the first column to send to the left neighbor
 
-    MPI_Isend(&row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-    MPI_Irecv(&recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+    MPI_Isend(&row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(&recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
-    MPI_Isend(&col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-    MPI_Irecv(&recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+    MPI_Isend(&col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(&recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    for(int j = 0; j < subdom_ny - end_y; j++) {
+    for(int j = 0; j < subdom_ny - 1; j++) {
       for(int i = 0; i < subdom_nx; i++) {
         double hx_ij =
           GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
@@ -310,24 +312,82 @@ int main(int argc, char **argv)
     }
     double chx = dt / (dx * mu);
     for(int j = 0; j < subdom_ny; j++) {
-      for(int i = 0; i < subdom_nx - end_x; i++) {
+      for(int i = 0; i < subdom_nx - 1; i++) {
         double hy_ij =
           GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
         SET(&hy, i, j, hy_ij);
       }
     }
 
-    MPI_Waitall(2, requests, statuses);
+    MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
+    if (end_y == 0) {
+      // update bottom ghost row of ez
+      for(int i = 0; i < subdom_nx; i++) {
+        double hx_ij =
+          GET(&hx, i, subdom_ny - 1) - chy * recv_row_buffer[i] - GET(&ez, i, subdom_ny - 1);
+        SET(&hx, i, subdom_ny - 1, hx_ij);
+      }
+    }
+
+    MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
+    if(end_x == 0) {
+      // update right ghost column of ez
+      for(int j = 0; j < subdom_ny; j++) {
+        double hy_ij =
+          GET(&hy, subdom_nx - 1, j) + chx * recv_col_buffer[j] - GET(&ez, subdom_nx - 1, j);
+        SET(&hy, subdom_nx - 1, j, hy_ij);
+      }
+    }
+
+    get_row(row_buffer, &hx, subdom_ny - end_y - 1);   // Get the last row to send to the bottom neighbor
+    get_col(col_buffer, &hy, subdom_nx - end_x- 1);   // Get the last column to send to the right neighbor
+
+    MPI_Isend(&row_buffer, subdom_nx - end_x, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(&recv_row_buffer, subdom_nx - end_x, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+
+    MPI_Isend(&col_buffer, subdom_ny - end_y, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(&recv_col_buffer, subdom_ny - end_y, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int j = start_y; j < subdom_ny - end_y; j++) {
-      for(int i = start_x; i < subdom_nx - end_x; i++) {
+    for(int j = 1; j < subdom_ny - end_y; j++) {
+      for(int i = 1; i < subdom_nx - end_x; i++) {
         double ez_ij = GET(&ez, i, j) +
                        cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
                        cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));
         SET(&ez, i, j, ez_ij);
       }
+    }
+
+    MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
+    MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
+
+    if(!start_y) {
+      // update top ghost row of ez
+      for(int i = 1; i < subdom_nx - end_x; i++) {
+        double ez_ij = GET(&ez, i, 0) +
+                       cex * (GET(&hy, i, 0) - GET(&hy, i - 1, 0)) -
+                       cey * (GET(&hx, i, 0) - recv_row_buffer[i]);
+        SET(&ez, i, 0, ez_ij);
+      }
+    }
+
+    if(!start_x) {
+      // update left ghost column of ez
+      for(int j = 1; j < subdom_ny - end_y; j++) {
+        double ez_ij = GET(&ez, 0, j) +
+                       cex * (GET(&hy, 0, j) - recv_col_buffer[j]) -
+                       cey * (GET(&hx, 0, j) - GET(&hx, 0, j - 1));
+        SET(&ez, 0, j, ez_ij);
+      }
+    }
+
+    if(!start_y && !start_x) {
+      // update top-left corner ghost point of ez
+      double ez_00 = GET(&ez, 0, 0) +
+                     cex * (GET(&hy, 0, 0) - recv_col_buffer[0]) -
+                     cey * (GET(&hx, 0, 0) - recv_row_buffer[0]);
+      SET(&ez, 0, 0, ez_00);
     }
 
     // impose source
@@ -363,6 +423,14 @@ int main(int argc, char **argv)
   free_data(&ez);
   free_data(&hx);
   free_data(&hy);
+
+  free(partitions);
+  free(row_buffer);
+  free(col_buffer);
+  free(recv_row_buffer);
+  free(recv_col_buffer);
+
+  MPI_Finalize();
 
   return 0;
 }

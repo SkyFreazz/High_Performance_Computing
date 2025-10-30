@@ -170,6 +170,20 @@ int* partition_domain(int ny, int nx, int num_ranks)
   return partitions;
 }
 
+void get_row(double *buffer, struct data *data, int j)
+{
+  for(int i = 0; i < data->nx; i++) {
+    buffer[i] = GET(data, i, j);
+  }
+}
+
+void get_col(double *buffer, struct data *data, int i)
+{
+  for(int j = 0; j < data->ny; j++) {
+    buffer[j] = GET(data, i, j);
+  }
+}
+
 int main(int argc, char **argv)
 {
   MPI_Init(&argc, &argv);
@@ -245,8 +259,8 @@ int main(int argc, char **argv)
   const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
   const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
 
-  int subdom_nx = nx / px;
-  int subdom_ny = ny / py;
+  int subdom_nx = nx / px + (rank / px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
+  int subdom_ny = ny / py + (rank % px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
 
   printf("Solving problem %d:\n", problem_id);
   printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
@@ -255,11 +269,16 @@ int main(int argc, char **argv)
 
   struct data ez, hx, hy;
   if(init_data(&ez, "ez", subdom_nx, subdom_ny, dx, dy, 0.) ||
-     init_data(&hx, "hx", subdom_nx, subdom_ny - 1, dx, dy, 0.) ||
-     init_data(&hy, "hy", subdom_nx - 1, subdom_ny, dx, dy, 0.)) {
+     init_data(&hx, "hx", subdom_nx, subdom_ny - end_y, dx, dy, 0.) ||
+     init_data(&hy, "hy", subdom_nx - end_x, subdom_ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
+
+  double *row_buffer = (double *)malloc(subdom_nx * sizeof(double));
+  double *col_buffer = (double *)malloc(subdom_ny * sizeof(double));
+  double *recv_row_buffer = (double *)malloc(subdom_nx * sizeof(double));
+  double *recv_col_buffer = (double *)malloc(subdom_ny * sizeof(double));
 
   double start = GET_TIME();
 
@@ -271,9 +290,18 @@ int main(int argc, char **argv)
       fflush(stdout);
     }
 
+    get_row(row_buffer, &ez, 0);   // Get the first row to send to the top neighbor
+    get_col(col_buffer, &ez, 0);   // Get the first column to send to the left neighbor
+
+    MPI_Isend(&row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+    MPI_Irecv(&recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
+    MPI_Isend(&col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+    MPI_Irecv(&recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
     // update hx and hy
     double chy = dt / (dy * mu);
-    for(int j = 0; j < subdom_ny - 1; j++) {
+    for(int j = 0; j < subdom_ny - end_y; j++) {
       for(int i = 0; i < subdom_nx; i++) {
         double hx_ij =
           GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
@@ -282,17 +310,19 @@ int main(int argc, char **argv)
     }
     double chx = dt / (dx * mu);
     for(int j = 0; j < subdom_ny; j++) {
-      for(int i = 0; i < subdom_nx - 1; i++) {
+      for(int i = 0; i < subdom_nx - end_x; i++) {
         double hy_ij =
           GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
         SET(&hy, i, j, hy_ij);
       }
     }
 
+    MPI_Waitall(2, requests, statuses);
+
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int j = 1; j < subdom_ny - 1; j++) {
-      for(int i = 1; i < subdom_nx - 1; i++) {
+    for(int j = start_y; j < subdom_ny - end_y; j++) {
+      for(int i = start_x; i < subdom_nx - end_x; i++) {
         double ez_ij = GET(&ez, i, j) +
                        cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
                        cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));

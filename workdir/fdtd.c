@@ -200,6 +200,8 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
+
+    #pragma omp parallel for
     for(int j = 0; j < ny - 1; j++) {
       for(int i = 0; i < nx; i++) {
         double hx_ij =
@@ -208,6 +210,8 @@ int main(int argc, char **argv)
       }
     }
     double chx = dt / (dx * mu);
+
+    #pragma omp parallel for
     for(int j = 0; j < ny; j++) {
       for(int i = 0; i < nx - 1; i++) {
         double hy_ij =
@@ -218,6 +222,8 @@ int main(int argc, char **argv)
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
+
+    #pragma omp parallel for
     for(int j = 1; j < ny - 1; j++) {
       for(int i = 1; i < nx - 1; i++) {
         double ez_ij = GET(&ez, i, j) +

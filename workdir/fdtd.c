@@ -207,7 +207,7 @@ int main(int argc, char **argv)
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 20;
+    nx = ny = 500;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
@@ -258,8 +258,8 @@ int main(int argc, char **argv)
   const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
   const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
 
-  int subdom_nx = nx / px + (rank / px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
-  int subdom_ny = ny / py + (rank % px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
+  int subdom_nx = nx / px + (rank % px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
+  int subdom_ny = ny / py + (rank / px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
 
   printf("Solving problem %d:\n", problem_id);
   printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
@@ -324,7 +324,7 @@ int main(int argc, char **argv)
       // update bottom ghost row of ez
       for(int i = 0; i < subdom_nx; i++) {
         double hx_ij =
-          GET(&hx, i, subdom_ny - 1) - chy * recv_row_buffer[i] - GET(&ez, i, subdom_ny - 1);
+          GET(&hx, i, subdom_ny - 1) - chy * (recv_row_buffer[i] - GET(&ez, i, subdom_ny - 1));
         SET(&hx, i, subdom_ny - 1, hx_ij);
       }
     }
@@ -334,7 +334,7 @@ int main(int argc, char **argv)
       // update right ghost column of ez
       for(int j = 0; j < subdom_ny; j++) {
         double hy_ij =
-          GET(&hy, subdom_nx - 1, j) + chx * recv_col_buffer[j] - GET(&ez, subdom_nx - 1, j);
+          GET(&hy, subdom_nx - 1, j) + chx * (recv_col_buffer[j] - GET(&ez, subdom_nx - 1, j));
         SET(&hy, subdom_nx - 1, j, hy_ij);
       }
     }
@@ -389,11 +389,8 @@ int main(int argc, char **argv)
                      cey * (GET(&hx, 0, 0) - recv_row_buffer[0]);
       SET(&ez, 0, 0, ez_00);
     }
-
-    center_x = nx / 2;
-    center_y = ny / 2;
     
-    if (rank == ) {
+    if (rank == (int)(num_ranks / 2)) {
       // impose source
       double t = n * dt;
       switch(problem_id) {

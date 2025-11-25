@@ -42,7 +42,7 @@ int init_data(struct data *data, const char *name, int nx, int ny, double dx,
 
 void free_data(struct data *data) { free(data->values); }
 
-int write_data_vtk(struct data *data, int step, int rank)
+int write_data_vtk(struct data *data, int global_x, int global_y, int local_start_x, int local_end_x, int local_start_y, int local_end_y, int step, int rank)
 {
   char out[512];
   if(strlen(data->name) > 256) {
@@ -72,7 +72,7 @@ int write_data_vtk(struct data *data, int step, int rank)
               " Spacing=\"%lf %lf %lf\""
               " Origin=\"%lf %lf %lf\""
               ">\n"
-              "    <Piece Extent=\"0 %d 0 %d 0 %d\">\n"
+              "    <Piece Extent=\"%d %d %d %d 0 %d\">\n"
               "      <PointData Scalars=\"scalar_data\">\n"
               "        <DataArray"
               " type=\"Float64\""
@@ -85,10 +85,11 @@ int write_data_vtk(struct data *data, int step, int rank)
               "    </Piece>\n"
               "  </ImageData>\n"
               "  <AppendedData encoding=\"raw\">\n_",
-          data->nx - 1, data->ny - 1, 0,
+          global_x - 1, global_y - 1, 0,
           data->dx, data->dy, 0.,
           0., 0., 0.,
-          data->nx - 1, data->ny - 1, 0,
+          local_start_x, local_end_x,
+          local_start_y, local_end_y, 0,
           data->name);
 
   fwrite(&num_bytes, sizeof(uint64_t), 1, fp);
@@ -209,12 +210,12 @@ int main(int argc, char **argv)
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
     nx = ny = 500;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
-    nt = 500;
+    nt = 20;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = 5000;
+    nx = ny = 2500;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
@@ -261,10 +262,10 @@ int main(int argc, char **argv)
   int subdom_nx = nx / px + (rank % px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
   int subdom_ny = ny / py + (rank / px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
 
-  printf("Solving problem %d:\n", problem_id);
-  printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
-         dx * nx, dy * ny, dx, dy, nx, ny);
-  printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
+  // printf("Solving problem %d:\n", problem_id);
+  // printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
+  //        dx * nx, dy * ny, dx, dy, nx, ny);
+  // printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ez, hx, hy;
   if(init_data(&ez, "ez", subdom_nx, subdom_ny, dx, dy, 0.) ||
@@ -285,7 +286,7 @@ int main(int argc, char **argv)
     if(n && (n % (nt / 10)) == 0) {
       double time_sofar = GET_TIME() - start;
       double eta = (nt - n) * time_sofar / n;
-      printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
+      //printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
       fflush(stdout);
     }
 
@@ -390,6 +391,13 @@ int main(int argc, char **argv)
       SET(&ez, 0, 0, ez_00);
     }
     
+    int local_start_x = rank % px * (int)(nx / px) + (rank % px < rx ? rank % px : rx);
+    int local_end_x = local_start_x + subdom_nx - 1;
+    int local_start_y = rank / px * (int)(ny / py) + (rank / px < ry ? rank / px : ry);
+    int local_end_y = local_start_y + subdom_ny - 1;
+
+    printf("Rank %d: local x [%d:%d], local y [%d:%d]\n", rank, local_start_x, local_end_x, local_start_y, local_end_y);
+
     if (rank == (int)(num_ranks / 2)) {
       // impose source
       double t = n * dt;
@@ -407,7 +415,7 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ez, n, rank);
+      write_data_vtk(&ez, nx, ny, local_start_x, local_end_x, local_start_y, local_end_y, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
@@ -421,8 +429,10 @@ int main(int argc, char **argv)
   }
 
   double time = GET_TIME() - start;
-  printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
+  if (rank == num_ranks - 1) {
+    printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
          1.e-6 * (double)nx * (double)ny * (double)nt / time);
+  }
 
   free_data(&ez);
   free_data(&hx);

@@ -208,7 +208,7 @@ int main(int argc, char **argv)
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 20;
+    nx = ny = 200;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
@@ -239,7 +239,7 @@ int main(int argc, char **argv)
   int end_y = 0;
 
   if(rank < px) { // First row of processes
-    end_y = 1;
+    start_y = 1;
   }
 
   if(rank % px == 0) { // First column of processes
@@ -251,13 +251,13 @@ int main(int argc, char **argv)
   }
 
   if(rank >= px * (py - 1)) { // Last row of processes
-    start_y = 1;
+    end_y = 1;
   }
 
   const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
   const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
-  const int top_rank  = start_y == 0 ? rank + px : MPI_PROC_NULL;
-  const int down_rank = end_y == 0 ? rank - px : MPI_PROC_NULL;
+  const int top_rank  = end_y == 0 ? rank + px : MPI_PROC_NULL;
+  const int down_rank = start_y == 0 ? rank - px : MPI_PROC_NULL;
 
   printf("Rank %d/%d: px=%d, py=%d, start_x=%d, end_x=%d, start_y=%d, end_y=%d, left=%d, right=%d, top=%d, down=%d\n",
          rank, num_ranks, px, py, start_x, end_x, start_y, end_y,
@@ -300,8 +300,8 @@ int main(int argc, char **argv)
     get_row(row_buffer, &ez, 0);   // Get the first row to send to the top neighbor
     get_col(col_buffer, &ez, 0);   // Get the first column to send to the left neighbor
 
-    MPI_Isend(row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
-    MPI_Irecv(recv_row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+    MPI_Isend(row_buffer, subdom_nx, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, subdom_nx, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
     MPI_Isend(col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
     MPI_Irecv(recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
@@ -347,8 +347,8 @@ int main(int argc, char **argv)
     get_row(row_buffer, &hx, subdom_ny - end_y - 1);   // Get the last row to send to the bottom neighbor
     get_col(col_buffer, &hy, subdom_nx - end_x- 1);   // Get the last column to send to the right neighbor
 
-    MPI_Isend(row_buffer, subdom_nx - end_x, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
-    MPI_Irecv(recv_row_buffer, subdom_nx - end_x, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+    MPI_Isend(row_buffer, subdom_nx - end_x, MPI_DOUBLE, top_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, subdom_nx - end_x, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
     MPI_Isend(col_buffer, subdom_ny - end_y, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
     MPI_Irecv(recv_col_buffer, subdom_ny - end_y, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);

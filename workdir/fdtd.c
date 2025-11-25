@@ -208,9 +208,9 @@ int main(int argc, char **argv)
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 500;
+    nx = ny = 20;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
-    nt = 20;
+    nt = 500;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests

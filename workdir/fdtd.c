@@ -259,10 +259,6 @@ int main(int argc, char **argv)
   const int top_rank  = end_y == 0 ? rank + px : MPI_PROC_NULL;
   const int down_rank = start_y == 0 ? rank - px : MPI_PROC_NULL;
 
-  printf("Rank %d/%d: px=%d, py=%d, start_x=%d, end_x=%d, start_y=%d, end_y=%d, left=%d, right=%d, top=%d, down=%d\n",
-         rank, num_ranks, px, py, start_x, end_x, start_y, end_y,
-         left_rank, right_rank, top_rank, down_rank);
-
   int subdom_nx = nx / px + (rank % px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
   int subdom_ny = ny / py + (rank / px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
 
@@ -399,8 +395,6 @@ int main(int argc, char **argv)
     int local_end_x = local_start_x + subdom_nx - 1;
     int local_start_y = rank / px * (int)(ny / py) + (rank / px < ry ? rank / px : ry);
     int local_end_y = local_start_y + subdom_ny - 1;
-
-    //printf("Rank %d: local x [%d:%d], local y [%d:%d]\n", rank, local_start_x - 1, local_end_x, local_start_y - 1, local_end_y);
 
     if (local_start_x <= nx / 2 && local_end_x >= nx / 2 &&
         local_start_y <= ny / 2 && local_end_y >= ny / 2) {

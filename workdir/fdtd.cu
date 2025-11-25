@@ -22,16 +22,13 @@ struct data {
 #define GET(data, i, j) ((data)->values[(data)->nx * (j) + (i)])
 #define SET(data, i, j, val) ((data)->values[(data)->nx * (j) + (i)] = (val))
 
-__global__ void update_hx_kernel(const float* old_hx, float* new_hx, float* new_ez, double chy)
+__global__ void update_hx_kernel(const float* old_hx, float* new_hx, float* new_ez, double chy, const int ncells)
 {
-  int i = blockIdx.x * blockDim.x + threadIdx.x;
-  int j = blockIdx.y * blockDim.y + threadIdx.y;
+  int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
+  int g_idx_top = g_idx + blockIdx.x * blockDim.x; // index of the cell above in ez
 
-  if(i < hx.nx && j < hx.ny) {
-    double hx_ij =
-      GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
-    SET(&hx, i, j, hx_ij);
-  }
+  if (g_idx >= ncells) return;
+  new_hx[g_idx] = old_hx[g_idx] - chy * (new_ez[g_idx_top] - new_ez[g_idx]);
 }
 
 __global__ void update_hy_kernel(const float* old_hy, float* new_hy, const float* ez, double chx)
@@ -60,15 +57,15 @@ __global__ void update_ez_kernel(const float* old_ez, float* new_ez, const float
   }
 }
 
-int init_data(struct data *data, struct data **data_d, const char *name, int nx, int ny, double dx,
+int init_data(struct data *data_h, struct data **data_d, const char *name, int nx, int ny, double dx,
               double dy, double val)
 {
-  data->name = name;
-  data->nx = nx;
-  data->ny = ny;
-  data->dx = dx;
-  data->dy = dy;
-  data->values = (double *)malloc(nx * ny * sizeof(double));
+  data_h->name = name;
+  data_h->nx = nx;
+  data_h->ny = ny;
+  data_h->dx = dx;
+  data_h->dy = dy;
+  data_h->values = (double *)malloc(nx * ny * sizeof(double));
   if(!data->values) {
     printf("Error: Could not allocate data\n");
     return 1;
@@ -81,7 +78,7 @@ int init_data(struct data *data, struct data **data_d, const char *name, int nx,
   const size_t num_elems = data->nx * data->ny;
   cudaMalloc((void**)&devdata, num_elems * sizeof(float));
   cudaMemcpy(devdata, data->values, num_elems * sizeof(float), cudaMemcpyHostToDevice);
-  matrix_t temp = *data;
+  struct data temp = *data;
   temp.values = devdata;
   cudaMemcpy(devmat, &temp, sizeof(data), cudaMemcpyHostToDevice);
   *data_d = devmat;
@@ -231,12 +228,12 @@ int main(int argc, char **argv)
          dx * nx, dy * ny, dx, dy, nx, ny);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
-  struct data ez, hx, hy;
+  struct data ez_h, hx_h, hy_h;
   struct data* ez_d, hx_d, hy_d;
 
-  if(init_data(&ez, &ez_d "ez", nx, ny, dx, dy, 0.) ||
-     init_data(&hx, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy, &hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
+  if(init_data(&ez_h, &ez_d "ez", nx, ny, dx, dy, 0.) ||
+     init_data(&hx_h, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
+     init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }

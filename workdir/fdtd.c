@@ -42,7 +42,7 @@ int init_data(struct data *data, const char *name, int nx, int ny, double dx,
 
 void free_data(struct data *data) { free(data->values); }
 
-int write_data_vtk(struct data *data, int global_x, int global_y, int local_start_x, int local_end_x, int local_start_y, int local_end_y, int step, int rank)
+int write_data_vtk(struct data *data, int global_x, int global_y, float origin_x, float origin_y, int step, int rank)
 {
   char out[512];
   if(strlen(data->name) > 256) {
@@ -85,11 +85,11 @@ int write_data_vtk(struct data *data, int global_x, int global_y, int local_star
               "    </Piece>\n"
               "  </ImageData>\n"
               "  <AppendedData encoding=\"raw\">\n_",
-          global_x - 1, global_y - 1, 0,
+          data->nx - 1, data->ny - 1, 0,
           data->dx, data->dy, 0.,
-          0., 0., 0.,
-          local_start_x, local_end_x,
-          local_start_y, local_end_y, 0,
+          origin_x, origin_y, 0.,
+          0, data->nx - 1,
+          0, data->ny - 1, 0,
           data->name);
 
   fwrite(&num_bytes, sizeof(uint64_t), 1, fp);
@@ -239,7 +239,7 @@ int main(int argc, char **argv)
   int end_y = 0;
 
   if(rank < px) { // First row of processes
-    start_y = 1;
+    end_y = 1;
   }
 
   if(rank % px == 0) { // First column of processes
@@ -251,13 +251,17 @@ int main(int argc, char **argv)
   }
 
   if(rank >= px * (py - 1)) { // Last row of processes
-    end_y = 1;
+    start_y = 1;
   }
 
   const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
   const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
-  const int top_rank  = start_y == 0 ? rank - px : MPI_PROC_NULL;
-  const int down_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
+  const int top_rank  = start_y == 0 ? rank + px : MPI_PROC_NULL;
+  const int down_rank = end_y == 0 ? rank - px : MPI_PROC_NULL;
+
+  printf("Rank %d/%d: px=%d, py=%d, start_x=%d, end_x=%d, start_y=%d, end_y=%d, left=%d, right=%d, top=%d, down=%d\n",
+         rank, num_ranks, px, py, start_x, end_x, start_y, end_y,
+         left_rank, right_rank, top_rank, down_rank);
 
   int subdom_nx = nx / px + (rank % px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
   int subdom_ny = ny / py + (rank / px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
@@ -396,16 +400,17 @@ int main(int argc, char **argv)
     int local_start_y = rank / px * (int)(ny / py) + (rank / px < ry ? rank / px : ry);
     int local_end_y = local_start_y + subdom_ny - 1;
 
-    printf("Rank %d: local x [%d:%d], local y [%d:%d]\n", rank, local_start_x, local_end_x, local_start_y, local_end_y);
+    //printf("Rank %d: local x [%d:%d], local y [%d:%d]\n", rank, local_start_x - 1, local_end_x, local_start_y - 1, local_end_y);
 
-    if (rank == (int)(num_ranks / 2)) {
+    if (local_start_x <= nx / 2 && local_end_x >= nx / 2 &&
+        local_start_y <= ny / 2 && local_end_y >= ny / 2) {
       // impose source
       double t = n * dt;
       switch(problem_id) {
       case 1:
       case 2:
         // sinusoidal excitation at 2.4 GHz in the middle of the domain
-        SET(&ez, subdom_nx / 2, subdom_ny / 2, sin(2. * M_PI * 2.4e9 * t));
+        SET(&ez, nx / 2 - local_start_x , ny / 2 - local_start_y, sin(2. * M_PI * 2.4e9 * t));
         break;
       default:
         printf("Error: unknown source\n");
@@ -413,9 +418,15 @@ int main(int argc, char **argv)
       }
     }
 
+    local_start_x = (local_start_x == 0) ? local_start_x : local_start_x - 1;
+    local_start_y = (local_start_y == 0) ? local_start_y : local_start_y - 1;
+
+    float origin_x = local_start_x * dx;
+    float origin_y = local_start_y * dy;
+
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ez, nx, ny, local_start_x, local_end_x, local_start_y, local_end_y, n, rank);
+      write_data_vtk(&ez, nx, ny, origin_x, origin_y, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }

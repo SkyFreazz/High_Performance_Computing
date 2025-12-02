@@ -28,9 +28,10 @@ __global__ void update_hx_kernel(data* old_hx, data* new_hx, const data* ez, dou
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
   int g_idx_top = g_idx + old_hx->nx; // index of the cell above in ez
   int ncells = old_hx->nx * old_hx->ny;
+  int j_idx = g_idx / old_hx->nx;
+  int i_idx = g_idx % old_hx->nx;
 
-
-  if (g_idx >= ncells || g_idx_top >= ncells) return;
+  if (g_idx >= ncells || j_idx >= old_hx->ny || j_idx < 0 || i_idx < 0 || i_idx >= old_hx->nx) return;
   new_hx->values[g_idx] = old_hx->values[g_idx] - chy * (ez->values[g_idx_top] - ez->values[g_idx]);
 
   old_hx->values[g_idx] = new_hx->values[g_idx];
@@ -42,8 +43,10 @@ __global__ void update_hy_kernel(data* old_hy, data* new_hy, const data* ez, dou
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
   int g_idx_right = g_idx + 1; // index of the cell next to ez
   int ncells = old_hy->nx * old_hy->ny;
+  int j_idx = g_idx / old_hy->nx;
+  int i_idx = g_idx % old_hy->nx;
 
-  if (g_idx >= ncells || g_idx_right % old_hy->nx == 0) return;
+  if (g_idx >= ncells || j_idx >= old_hy->ny || j_idx < 0 || i_idx < 0 || i_idx >= old_hy->nx) return;
   new_hy->values[g_idx] = old_hy->values[g_idx] - chx * (ez->values[g_idx_right] - ez->values[g_idx]);
 
   old_hy->values[g_idx] = new_hy->values[g_idx];
@@ -57,8 +60,10 @@ __global__ void update_ez_kernel(data* old_ez, data* new_ez, const data* hx, con
   int g_idx_left = g_idx - 1; // index of the cell next to ez
   int g_idx_down = g_idx - old_ez->nx; // index of the cell above in ez
   int ncells = old_ez->nx * old_ez->ny;
+  int i_idx = g_idx % old_ez->nx;
+  int j_idx = g_idx / old_ez->nx;
 
-  if (g_idx >= ncells || g_idx_left % old_ez->nx == old_ez->nx - 1 || g_idx_down < 0) return;
+  if (g_idx >= ncells || j_idx < 1 || j_idx >= old_ez->ny - 1 || i_idx < 1 || i_idx >= old_ez->nx - 1) return;
 
   new_ez->values[g_idx] = old_ez->values[g_idx] +
                          cex * (hy->values[g_idx] - hy->values[g_idx_left]) -

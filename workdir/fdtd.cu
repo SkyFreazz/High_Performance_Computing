@@ -22,39 +22,45 @@ struct data {
 #define GET(data, i, j) ((data)->values[(data)->nx * (j) + (i)])
 #define SET(data, i, j, val) ((data)->values[(data)->nx * (j) + (i)] = (val))
 
-__global__ void update_hx_kernel(const float* old_hx, float* new_hx, float* new_ez, double chy, const int ncells)
+__global__ void update_hx_kernel(const data old_hx, data new_hx, data ez, double chy, const int ncells)
 {
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
-  int g_idx_top = g_idx + blockIdx.x * blockDim.x; // index of the cell above in ez
+  int g_idx_top = g_idx + old_hx.nx; // index of the cell above in ez
 
-  if (g_idx >= ncells) return;
-  new_hx[g_idx] = old_hx[g_idx] - chy * (new_ez[g_idx_top] - new_ez[g_idx]);
+  if (g_idx >= ncells || g_idx_top >= ncells) return;
+  new_hx->values[g_idx] = old_hx->values[g_idx] - chy * (ez->values[g_idx_top] - ez->values[g_idx]);
+
+  old_hx->values[g_idx] = new_hx->values[g_idx];
+
 }
 
-__global__ void update_hy_kernel(const float* old_hy, float* new_hy, const float* ez, double chx)
+__global__ void update_hy_kernel(const data old_hy, data new_hy, const data ez, double chx)
 {
-  int i = blockIdx.x * blockDim.x + threadIdx.x;
-  int j = blockIdx.y * blockDim.y + threadIdx.y;
+  int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
+  int g_idx_right = g_idx + 1; // index of the cell next to ez
 
-  if(i < hy.nx && j < hy.ny) {
-    double hy_ij =
-      GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
-    SET(&hy, i, j, hy_ij);
-  }
+  if (g_idx >= ncells || g_idx_right % old_hx.nx == 0) return;
+  new_hy->values[g_idx] = old_hy->values[g_idx] - chx * (ez->values[g_idx_right] - ez->values[g_idx]);
+
+  old_hy->values[g_idx] = new_hy->values[g_idx];
+
 }
 
-__global__ void update_ez_kernel(const float* old_ez, float* new_ez, const float* hx, const float* hy,
-                                 double cex, double cey)
+__global__ void update_ez_kernel(const data old_ez, data new_ez, const data hx, const data hy,
+                                 double cex, double cey, const int ncells)
 {
-  int i = blockIdx.x * blockDim.x + threadIdx.x;
-  int j = blockIdx.y * blockDim.y + threadIdx.y;
+  int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
+  int g_idx_left = g_idx - 1; // index of the cell next to ez
+  int g_idx_down = g_idx - old_hx.nx; // index of the cell above in ez
 
-  if(i > 0 && i < ez.nx - 1 && j > 0 && j < ez.ny - 1) {
-    double ez_ij = GET(&ez, i, j) +
-                   cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
-                   cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));
-    SET(&ez, i, j, ez_ij);
-  }
+  if (g_idx >= ncells || g_idx_left % old_hx.nx == old_hx.nx - 1 || g_idx_down < 0) return;
+
+  new_ez->values[g_idx] = old_ez->values[g_idx] +
+                         cex * (hy->values[g_idx] - hy->values[g_idx_left]) -
+                         cey * (hx->values[g_idx] - hx->values[g_idx_down]);
+
+  old_ez->values[g_idx] = new_ez->values[g_idx];
+
 }
 
 int init_data(struct data *data_h, struct data **data_d, const char *name, int nx, int ny, double dx,
@@ -87,6 +93,8 @@ int init_data(struct data *data_h, struct data **data_d, const char *name, int n
 }
 
 void free_data(struct data *data) { free(data->values); }
+
+void free_data_gpu(struct data *data) { cudaFree(data->values); }
 
 int write_data_vtk(struct data *data, int step, int rank)
 {
@@ -223,17 +231,24 @@ int main(int argc, char **argv)
     return 1;
   }
 
+  const int ncells = nx * ny;
+  const int num_blocks = (ncells + 255) / 256;
+  const int num_threads = 256;
+
   printf("Solving problem %d:\n", problem_id);
   printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
          dx * nx, dy * ny, dx, dy, nx, ny);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ez_h, hx_h, hy_h;
-  struct data* ez_d, hx_d, hy_d;
+  struct data* ez_d, hx_d, hy_d, old_ez_d, old_hx_d, old_hy_d;
 
   if(init_data(&ez_h, &ez_d "ez", nx, ny, dx, dy, 0.) ||
      init_data(&hx_h, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
+     init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.) ||
+     init_data(&ez_h, &old_ez_d "old_ez", nx, ny, dx, dy, 0.) ||
+     init_data(&hx_h, &old_hx_d, "old_hx", nx, ny - 1, dx, dy, 0.) ||
+     init_data(&hy_h, &old_hy_d, "old_hy", nx - 1, ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -250,32 +265,17 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    for(int j = 0; j < ny - 1; j++) {
-      for(int i = 0; i < nx; i++) {
-        double hx_ij =
-          GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
-        SET(&hx, i, j, hx_ij);
-      }
-    }
+    update_hx_kernel<<<num_blocks, num_threads>>>(old_hx_d, hx_d, ez_d, chy, ncells);
+
     double chx = dt / (dx * mu);
-    for(int j = 0; j < ny; j++) {
-      for(int i = 0; i < nx - 1; i++) {
-        double hy_ij =
-          GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
-        SET(&hy, i, j, hy_ij);
-      }
-    }
+    update_hy_kernel<<<num_blocks, num_threads>>>(old_hy_d, hy_d, ez_d, chx, ncells);
+
+    // ensure hx and hy are updated before updating ez
+    cudaDeviceSynchronize();
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int j = 1; j < ny - 1; j++) {
-      for(int i = 1; i < nx - 1; i++) {
-        double ez_ij = GET(&ez, i, j) +
-                       cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
-                       cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));
-        SET(&ez, i, j, ez_ij);
-      }
-    }
+    update_ez_kernel<<<num_blocks, num_threads>>>(old_ez_d, ez_d, hx_d, hy_d, cex, cey, ncells);
 
     // impose source
     double t = n * dt;
@@ -291,7 +291,8 @@ int main(int argc, char **argv)
     }
 
     // output step data in VTK format
-    if(sampling_rate && !(n % sampling_rate)) {
+    if(sampling_rate && !(n % sampling_rate)) {*
+      cudaMemcpy(ez_h.values, ez_d->values, nx * ny * sizeof(double), cudaMemcpyDeviceToHost);
       write_data_vtk(&ez, n, 0);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
@@ -310,6 +311,12 @@ int main(int argc, char **argv)
   free_data(&ez);
   free_data(&hx);
   free_data(&hy);
+  free_data_gpu(ez_d);
+  free_data_gpu(hx_d);
+  free_data_gpu(hy_d);
+  free_data_gpu(old_ez_d);
+  free_data_gpu(old_hx_d);
+  free_data_gpu(old_hy_d);
 
   return 0;
 }

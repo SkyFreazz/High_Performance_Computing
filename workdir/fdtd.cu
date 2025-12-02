@@ -167,7 +167,7 @@ int write_data_vtk(struct data *data, int step, int rank)
               "    <Piece Extent=\"0 %d 0 %d 0 %d\">\n"
               "      <PointData Scalars=\"scalar_data\">\n"
               "        <DataArray"
-              " type=\"Float64\""
+              " type=\"Float32\""
               " Name=\"%s\""
               " format=\"appended\""
               " offset=\"0\""
@@ -284,9 +284,9 @@ int main(int argc, char **argv)
   if(init_data(&ez_h, &ez_d, "ez", nx, ny, dx, dy, 0.) ||
      init_data(&hx_h, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
      init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.) ||
-     init_data(&ez_h, &old_ez_d, "old_ez", nx, ny, dx, dy, 0.) ||
-     init_data(&hx_h, &old_hx_d, "old_hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy_h, &old_hy_d, "old_hy", nx - 1, ny, dx, dy, 0.)) {
+     init_data(&ez_h, &old_ez_d, "ez", nx, ny, dx, dy, 0.) ||
+     init_data(&hx_h, &old_hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
+     init_data(&hy_h, &old_hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -330,7 +330,9 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      cudaMemcpy(ez_h.values, ez_d->values, nx * ny * sizeof(float), cudaMemcpyDeviceToHost);
+      struct data devcopy;
+      cudaMemcpy(&devcopy, ez_d, sizeof(devcopy), cudaMemcpyDeviceToHost);
+      cudaMemcpy(ez_h.values, devcopy.values, (size_t)nx * ny * sizeof(float), cudaMemcpyDeviceToHost);
       write_data_vtk(&ez_h, n, 0);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);

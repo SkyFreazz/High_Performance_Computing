@@ -275,23 +275,26 @@ int main(int argc, char **argv)
   }
 
   const int ncells = nx * ny;
-  const int num_blocks = (ncells + 255) / 256;
   const int num_threads = 256;
+
+  const int num_blocks_hx = ((nx * (ny - 1)) + num_threads - 1) / num_threads;
+  const int num_blocks_hy = (((nx - 1) * ny) + num_threads - 1) / num_threads;
+  const int num_blocks_ez = (ncells + num_threads - 1) / num_threads;
 
   printf("Solving problem %d:\n", problem_id);
   printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
          dx * nx, dy * ny, dx, dy, nx, ny);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
-  struct data ez_h, hx_h, hy_h;
+  struct data ez_h, hx_h, hy_h, old_ez_h, old_hx_h, old_hy_h;
   struct data *ez_d, *hx_d, *hy_d, *old_ez_d, *old_hx_d, *old_hy_d;
 
   if(init_data(&ez_h, &ez_d, "ez", nx, ny, dx, dy, 0.) ||
      init_data(&hx_h, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
      init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.) ||
-     init_data(&ez_h, &old_ez_d, "ez", nx, ny, dx, dy, 0.) ||
-     init_data(&hx_h, &old_hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy_h, &old_hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
+     init_data(&old_ez_h, &old_ez_d, "old_ez", nx, ny, dx, dy, 0.) ||
+     init_data(&old_hx_h, &old_hx_d, "old_hx", nx, ny - 1, dx, dy, 0.) ||
+     init_data(&old_hy_h, &old_hy_d, "old_hy", nx - 1, ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -308,17 +311,17 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    update_hx_kernel<<<num_blocks, num_threads>>>(old_hx_d, hx_d, ez_d, chy);
+    update_hx_kernel<<<num_blocks_hx, num_threads>>>(old_hx_d, hx_d, ez_d, chy);
 
     double chx = dt / (dx * mu);
-    update_hy_kernel<<<num_blocks, num_threads>>>(old_hy_d, hy_d, ez_d, chx);
+    update_hy_kernel<<<num_blocks_hy, num_threads>>>(old_hy_d, hy_d, ez_d, chx);
 
     // ensure hx and hy are updated before updating ez
     cudaDeviceSynchronize();
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    update_ez_kernel<<<num_blocks, num_threads>>>(old_ez_d, ez_d, hx_d, hy_d, cex, cey);
+    update_ez_kernel<<<num_blocks_ez, num_threads>>>(old_ez_d, ez_d, hx_d, hy_d, cex, cey);
 
     // impose source
     double t = n * dt;
@@ -327,6 +330,7 @@ int main(int argc, char **argv)
     case 2:
       // sinusoidal excitation at 2.4 GHz in the middle of the domain
       add_source<<<1,1>>>(ez_d, sin(2. * M_PI * 2.4e9 * t));
+      add_source<<<1,1>>>(old_ez_d, sin(2. * M_PI * 2.4e9 * t));
       break;
     default:
       printf("Error: unknown source\n");
@@ -357,6 +361,9 @@ int main(int argc, char **argv)
   free_data(&ez_h);
   free_data(&hx_h);
   free_data(&hy_h);
+  free_data(&old_ez_h);
+  free_data(&old_hx_h);
+  free_data(&old_hy_h);
   free_data_gpu(ez_d);
   free_data_gpu(hx_d);
   free_data_gpu(hy_d);

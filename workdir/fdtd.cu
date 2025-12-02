@@ -73,10 +73,10 @@ __global__ void update_ez_kernel(data* old_ez, data* new_ez, const data* hx, con
 
 }
 
-__global__ void add_source(data* ez, int i, int j, float val, const int nx)
+__global__ void add_source(data* ez, float val)
 {
-  int idx = j * nx + i;
-  ez->values[idx] += val;
+  int idx = ez->nx * (ez->ny / 2) + (ez->nx / 2);
+  ez->values[idx] = val;
 }
 
 int init_data(struct data *data_h, struct data **data_d, const char *name, int nx, int ny, double dx,
@@ -326,7 +326,7 @@ int main(int argc, char **argv)
     case 1:
     case 2:
       // sinusoidal excitation at 2.4 GHz in the middle of the domain
-      add_source<<<1,1>>>(ez_d, nx / 2, ny / 2, sin(2. * M_PI * 2.4e9 * t), nx);
+      add_source<<<1,1>>>(ez_d, sin(2. * M_PI * 2.4e9 * t));
       break;
     default:
       printf("Error: unknown source\n");

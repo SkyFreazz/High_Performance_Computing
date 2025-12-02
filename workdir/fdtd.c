@@ -412,8 +412,8 @@ int main(int argc, char **argv)
       }
     }
 
-    local_start_x = (local_start_x == 0) ? local_start_x : local_start_x - 1;
-    local_start_y = (local_start_y == 0) ? local_start_y : local_start_y - 1;
+    local_start_x = local_start_x - (rank % px);
+    local_start_y = local_start_y - (int)(rank / py);
 
     float origin_x = local_start_x * dx;
     float origin_y = local_start_y * dy;

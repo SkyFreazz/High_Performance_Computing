@@ -47,7 +47,7 @@ __global__ void update_hy_kernel(data* old_hy, data* new_hy, const data* ez, dou
   int i_idx = g_idx % old_hy->nx;
 
   if (g_idx >= ncells || j_idx >= old_hy->ny || j_idx < 0 || i_idx < 0 || i_idx >= old_hy->nx) return;
-  new_hy->values[g_idx] = old_hy->values[g_idx] - chx * (ez->values[g_idx_right] - ez->values[g_idx]);
+  new_hy->values[g_idx] = old_hy->values[g_idx] + chx * (ez->values[g_idx_right] - ez->values[g_idx]);
 
   old_hy->values[g_idx] = new_hy->values[g_idx];
 
@@ -257,7 +257,7 @@ int main(int argc, char **argv)
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 500;
+    nx = ny = 100;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5

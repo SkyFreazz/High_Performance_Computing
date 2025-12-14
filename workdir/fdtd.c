@@ -183,9 +183,9 @@ int main(int argc, char **argv)
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ex, ey, ez, hx, hy, hz;
-  if(init_data(&ex, "ex", nx - 1, ny, nz, dx, dy, dz, 0.) ||
-     init_data(&ey, "ey", nx, ny - 1, nz, dx, dy, dz, 0.) ||
-     init_data(&ez, "ez", nx, ny, nz - 1, dx, dy, dz, 0.) ||
+  if(init_data(&ex, "ex", nx, ny, nz, dx, dy, dz, 0.) ||
+     init_data(&ey, "ey", nx, ny, nz, dx, dy, dz, 0.) ||
+     init_data(&ez, "ez", nx, ny, nz, dx, dy, dz, 0.) ||
      init_data(&hx, "hx", nx, ny - 1, nz - 1, dx, dy, dz, 0.) ||
      init_data(&hy, "hy", nx - 1, ny, nz - 1, dx, dy, dz, 0.) ||
      init_data(&hz, "hz", nx - 1, ny - 1, nz, dx, dy, dz, 0.)) {
@@ -297,6 +297,8 @@ int main(int argc, char **argv)
   }
 
   // write VTK manifest, linking to individual step data files
+  write_manifest_vtk("ex", dt, nt, sampling_rate, 1);
+  write_manifest_vtk("ey", dt, nt, sampling_rate, 1);
   write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);

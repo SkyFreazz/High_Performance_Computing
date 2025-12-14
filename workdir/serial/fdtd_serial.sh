@@ -15,5 +15,5 @@ SLURM_SUBMIT_DIR="${PROJECT_DIR}/workdir/vtk"
 cd ${SLURM_SUBMIT_DIR}
 
 # run the simulation
-${EXEC_DIR}/fdtd 2
+${EXEC_DIR}/fdtd 1
 

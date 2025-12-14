@@ -14,27 +14,29 @@
 
 struct data {
   const char *name;
-  int nx, ny;
-  double dx, dy, *values;
+  int nx, ny, nz;
+  double dx, dy, dz, *values;
 };
 
-#define GET(data, i, j) ((data)->values[(data)->nx * (j) + (i)])
-#define SET(data, i, j, val) ((data)->values[(data)->nx * (j) + (i)] = (val))
+#define GET(data, i, j, k) ((data)->values[(data)->nx * (data)->ny * (k) + (data)->nx * (j) + (i)])
+#define SET(data, i, j, k, val) ((data)->values[(data)->nx * (data)->ny * (k) + (data)->nx * (j) + (i)] = (val))
 
-int init_data(struct data *data, const char *name, int nx, int ny, double dx,
-              double dy, double val)
+int init_data(struct data *data, const char *name, int nx, int ny, int nz, double dx,
+              double dy, double dz, double val)
 {
   data->name = name;
   data->nx = nx;
   data->ny = ny;
+  data->nz = nz;
   data->dx = dx;
   data->dy = dy;
-  data->values = (double *)malloc(nx * ny * sizeof(double));
+  data->dz = dz;
+  data->values = (double *)malloc(nx * ny * nz * sizeof(double));
   if(!data->values) {
     printf("Error: Could not allocate data\n");
     return 1;
   }
-  for(int i = 0; i < nx * ny; i++) data->values[i] = val;
+  for(int i = 0; i < nx * ny * nz; i++) data->values[i] = val;
   return 0;
 }
 
@@ -55,7 +57,7 @@ int write_data_vtk(struct data *data, int step, int rank)
     return 1;
   }
 
-  uint64_t num_points = data->nx * data->ny;
+  uint64_t num_points = data->nx * data->ny * data->nz;
   uint64_t num_bytes = num_points * sizeof(double);
 
   fprintf(fp, "<?xml version=\"1.0\"?>\n"
@@ -83,10 +85,10 @@ int write_data_vtk(struct data *data, int step, int rank)
               "    </Piece>\n"
               "  </ImageData>\n"
               "  <AppendedData encoding=\"raw\">\n_",
-          data->nx - 1, data->ny - 1, 0,
-          data->dx, data->dy, 0.,
+          data->nx - 1, data->ny - 1, data->nz - 1,
+          data->dx, data->dy, data->dz,
           0., 0., 0.,
-          data->nx - 1, data->ny - 1, 0,
+          data->nx - 1, data->ny - 1, data->nz - 1,
           data->name);
 
   fwrite(&num_bytes, sizeof(uint64_t), 1, fp);
@@ -148,8 +150,8 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  double dx = 1., dy = 1., dt = 1.;
-  int nx = 1, ny = 1, nt = 1, sampling_rate = 1;
+  double dx = 1., dy = 1., dz = 1., dt = 1.;
+  int nx = 1, ny = 1, nz = 1, nt = 1, sampling_rate = 1;
 
   double eps = 8.854187817e-12;
   double mu = 1.2566370614359173e-06;
@@ -157,15 +159,15 @@ int main(int argc, char **argv)
   int problem_id = atoi(argv[1]);
   switch(problem_id) {
   case 1: // small size problem
-    dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
-    nx = ny = 500;
+    dx = dy = dz = (3.e8 / 2.4e9) / 20.; // wavelength / 20
+    nx = ny = nz = 50;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests
-    dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = 5000;
+    dx = dy = dz = (3.e8 / 2.4e9) / 40.; // wavelength / 40
+    nx = ny = nz = 5000;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
@@ -176,14 +178,17 @@ int main(int argc, char **argv)
   }
 
   printf("Solving problem %d:\n", problem_id);
-  printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
-         dx * nx, dy * ny, dx, dy, nx, ny);
+  printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
+         dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
-  struct data ez, hx, hy;
-  if(init_data(&ez, "ez", nx, ny, dx, dy, 0.) ||
-     init_data(&hx, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy, "hy", nx - 1, ny, dx, dy, 0.)) {
+  struct data ex, ey, ez, hx, hy, hz;
+  if(init_data(&ex, "ex", nx - 1, ny, nz, dx, dy, dz, 0.) ||
+     init_data(&ey, "ey", nx, ny - 1, nz, dx, dy, dz, 0.) ||
+     init_data(&ez, "ez", nx, ny, nz - 1, dx, dy, dz, 0.) ||
+     init_data(&hx, "hx", nx, ny - 1, nz - 1, dx, dy, dz, 0.) ||
+     init_data(&hy, "hy", nx - 1, ny, nz - 1, dx, dy, dz, 0.) ||
+     init_data(&hz, "hz", nx - 1, ny - 1, nz, dx, dy, dz, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -198,32 +203,73 @@ int main(int argc, char **argv)
       fflush(stdout);
     }
 
-    // update hx and hy
+    // update hx, hy and hz
     double chy = dt / (dy * mu);
-    for(int j = 0; j < ny - 1; j++) {
-      for(int i = 0; i < nx; i++) {
-        double hx_ij =
-          GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
-        SET(&hx, i, j, hx_ij);
-      }
-    }
-    double chx = dt / (dx * mu);
-    for(int j = 0; j < ny; j++) {
-      for(int i = 0; i < nx - 1; i++) {
-        double hy_ij =
-          GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
-        SET(&hy, i, j, hy_ij);
+    double chz = dt / (dz * mu);
+    for (int k = 0; k < nz - 1; k++) {
+      for(int j = 0; j < ny - 1; j++) {
+        for(int i = 0; i < nx; i++) {
+          double hx_ijk =
+            GET(&hx, i, j, k) - chy * (GET(&ez, i, j + 1, k) - GET(&ez, i, j, k)) + chz * (GET(&ey, i, j, k + 1) - GET(&ey, i, j, k));
+          SET(&hx, i, j, k, hx_ijk);
+        }
       }
     }
 
-    // update ez
-    double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    for(int j = 1; j < ny - 1; j++) {
-      for(int i = 1; i < nx - 1; i++) {
-        double ez_ij = GET(&ez, i, j) +
-                       cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
-                       cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));
-        SET(&ez, i, j, ez_ij);
+    double chx = dt / (dx * mu);
+    for (int k = 0; k < nz - 1; k++) {
+      for(int j = 0; j < ny; j++) {
+        for(int i = 0; i < nx - 1; i++) {
+          double hy_ijk =
+            GET(&hy, i, j, k) + chx * (GET(&ez, i + 1, j, k) - GET(&ez, i, j, k)) - chz * (GET(&ex, i, j, k + 1) - GET(&ex, i, j, k));
+          SET(&hy, i, j, k, hy_ijk);
+        }
+      }
+    }
+
+    for (int k = 0; k < nz; k++) {
+      for(int j = 0; j < ny - 1; j++) {
+        for(int i = 0; i < nx - 1; i++) {
+          double hz_ijk =
+            GET(&hz, i, j, k) + chy * (GET(&ex, i, j + 1, k) - GET(&ex, i, j, k)) - chx * (GET(&ey, i + 1, j, k) - GET(&ey, i, j, k));
+          SET(&hz, i, j, k, hz_ijk);
+        }
+      }
+    }
+
+    // update ex, ey and ez
+    double cex = dt / (dx * eps), cey = dt / (dy * eps), cez = dt / (dz * eps);
+
+    for (int k = 1; k < nz -1; k++) {
+      for(int j = 1; j < ny - 1; j++) {
+        for(int i = 0; i < nx - 1; i++) {
+          double ex_ijk = GET(&ex, i, j, k) +
+                         cey * (GET(&hz, i, j, k) - GET(&hz, i, j - 1, k)) -
+                         cez * (GET(&hy, i, j, k) - GET(&hy, i, j, k - 1));
+          SET(&ex, i, j, k, ex_ijk);
+        }
+      }
+    }
+
+    for (int k = 1; k < nz - 1; k++) {
+      for(int j = 0; j < ny - 1; j++) {
+        for(int i = 1; i < nx - 1; i++) {
+          double ey_ijk = GET(&ey, i, j, k) +
+                         cez * (GET(&hx, i, j, k) - GET(&hx, i, j, k - 1)) -
+                         cex * (GET(&hz, i, j, k) - GET(&hz, i - 1, j, k));
+          SET(&ey, i, j, k, ey_ijk);
+        }
+      }
+    }
+
+    for (int k = 0; k < nz - 1; k++) {
+      for(int j = 1; j < ny - 1; j++) {
+        for(int i = 1; i < nx - 1; i++) {
+          double ez_ijk = GET(&ez, i, j, k) +
+                         cex * (GET(&hy, i, j, k) - GET(&hy, i - 1, j, k)) -
+                         cey * (GET(&hx, i, j, k) - GET(&hx, i, j - 1, k));
+          SET(&ez, i, j, k, ez_ijk);
+        }
       }
     }
 
@@ -233,7 +279,7 @@ int main(int argc, char **argv)
     case 1:
     case 2:
       // sinusoidal excitation at 2.4 GHz in the middle of the domain
-      SET(&ez, nx / 2, ny / 2, sin(2. * M_PI * 2.4e9 * t));
+      SET(&ez, nx / 2, ny / 2, nz / 2, sin(2. * M_PI * 2.4e9 * t));
       break;
     default:
       printf("Error: unknown source\n");
@@ -242,6 +288,8 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
+      write_data_vtk(&ex, n, 0);
+      write_data_vtk(&ey, n, 0);
       write_data_vtk(&ez, n, 0);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
@@ -257,9 +305,12 @@ int main(int argc, char **argv)
   printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
          1.e-6 * (double)nx * (double)ny * (double)nt / time);
 
+  free_data(&ex);
+  free_data(&ey);
   free_data(&ez);
   free_data(&hx);
   free_data(&hy);
+  free_data(&hz);
 
   return 0;
 }

@@ -206,6 +206,8 @@ int main(int argc, char **argv)
     // update hx, hy and hz
     double chy = dt / (dy * mu);
     double chz = dt / (dz * mu);
+
+    #pragma omp parallel for
     for (int k = 0; k < nz - 1; k++) {
       for(int j = 0; j < ny - 1; j++) {
         for(int i = 0; i < nx; i++) {
@@ -217,6 +219,7 @@ int main(int argc, char **argv)
     }
 
     double chx = dt / (dx * mu);
+    #pragma omp parallel for
     for (int k = 0; k < nz - 1; k++) {
       for(int j = 0; j < ny; j++) {
         for(int i = 0; i < nx - 1; i++) {
@@ -227,6 +230,7 @@ int main(int argc, char **argv)
       }
     }
 
+    #pragma omp parallel for
     for (int k = 0; k < nz; k++) {
       for(int j = 0; j < ny - 1; j++) {
         for(int i = 0; i < nx - 1; i++) {
@@ -240,6 +244,7 @@ int main(int argc, char **argv)
     // update ex, ey and ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps), cez = dt / (dz * eps);
 
+    #pragma omp parallel for
     for (int k = 1; k < nz -1; k++) {
       for(int j = 1; j < ny - 1; j++) {
         for(int i = 0; i < nx - 1; i++) {
@@ -251,6 +256,7 @@ int main(int argc, char **argv)
       }
     }
 
+    #pragma omp parallel for
     for (int k = 1; k < nz - 1; k++) {
       for(int j = 0; j < ny - 1; j++) {
         for(int i = 1; i < nx - 1; i++) {
@@ -262,6 +268,7 @@ int main(int argc, char **argv)
       }
     }
 
+    #pragma omp parallel for
     for (int k = 0; k < nz - 1; k++) {
       for(int j = 1; j < ny - 1; j++) {
         for(int i = 1; i < nx - 1; i++) {

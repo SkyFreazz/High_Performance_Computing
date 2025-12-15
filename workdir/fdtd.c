@@ -143,12 +143,97 @@ int write_manifest_vtk(const char *name, double dt, int nt, int sampling_rate,
   return 0;
 }
 
+void partition_domain_3d(int *partitions, int nx, int ny, int nz, int num_ranks)
+{
+  /* partitions[0] = px, partitions[1] = py, partitions[2] = pz */
+  partitions[0] = 1;
+  partitions[1] = 1;
+  partitions[2] = num_ranks;
+  double best_ratio = INFINITY;
+
+  for (int px = 1; px <= num_ranks; ++px) {
+    if (num_ranks % px != 0) continue;
+    int rem = num_ranks / px;
+    for (int py = 1; py <= rem; ++py) {
+      if (rem % py != 0) continue;
+      int pz = rem / py;
+
+      double dx = (double)nx / (double)px;
+      double dy = (double)ny / (double)py;
+      double dz = (double)nz / (double)pz;
+
+      double mn = fmin(dx, fmin(dy, dz));
+      double mx = fmax(dx, fmax(dy, dz));
+      double ratio = mx / mn; /* >= 1, lower is better */
+
+      if (ratio < best_ratio) {
+        best_ratio = ratio;
+        partitions[0] = px;
+        partitions[1] = py;
+        partitions[2] = pz;
+      }
+    }
+  }
+}
+
+void get_row(double *buffer, struct data *data1, struct data *data2, int j)
+{
+  for (int k = 0; k < data1->nz; k++) {
+    for(int i = 0; i < data1->nx; i++) {
+      buffer[(k * data1->nx) + i] = GET(data1, i, j, k);
+    }
+  }
+
+  for (int k = 0; k < data2->nz; k++) {
+    for(int i = 0; i < data2->nx; i++) {
+      buffer[(data1->nx * data1->nz) + (k * data2->nx) +  i] = GET(data2, i, j, k);
+    }
+  }
+}
+
+void get_col(double *buffer, struct data *data1, struct data *data2, int i)
+{
+  for(int k = 0; k < data1->nz; k++) {
+    for(int j = 0; j < data1->ny; j++) {
+    buffer[(k * data1->ny) + j] = GET(data1, i, j, k);
+    }
+  }
+
+  for(int k = 0; k < data2->nz; k++) {
+    for(int j = 0; j < data2->ny; j++) {
+      buffer[(data1->ny * data1->nz) + (k * data2->ny) + j] = GET(data2, i, j, k);
+    }
+  }
+}
+
+void get_depth(double *buffer, struct data *data1, struct data *data2, int k)
+{
+  for(int j = 0; j < data1->ny; j++) {
+    for(int i = 0; i < data1->nx; i++) {
+      buffer[(j * data1->nx) + i] = GET(data1, i, j, k);
+    }
+  }
+
+  for(int j = 0; j < data2->ny; j++) {
+    for(int i = 0; i < data2->nx; i++) {
+      buffer[(data1->nx * data1->ny) + (j * data2->nx) + i] = GET(data2, i, j, k);
+    }
+  }
+}
+
 int main(int argc, char **argv)
 {
+  MPI_Init(&argc, &argv);
   if(argc != 2) {
     printf("Usage: %s problem_id\n", argv[0]);
     return 1;
   }
+
+  int num_ranks;
+  MPI_Comm_size(MPI_COMM_WORLD, &num_ranks);
+
+  int rank;
+  MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
   double dx = 1., dy = 1., dz = 1., dt = 1.;
   int nx = 1, ny = 1, nz = 1, nt = 1, sampling_rate = 1;
@@ -177,21 +262,80 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  printf("Solving problem %d:\n", problem_id);
-  printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
-         dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
-  printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
+  int* partitions = malloc(3 * sizeof(int));
+  partition_domain(partitions, nx, ny, nz, num_ranks);
+  int px = partitions[0];
+  int py = partitions[1];
+  int pz = partitions[2];
+
+  int rx = nx % px;   // Remainder in x direction (x rows)
+  int ry = ny % py;   // Remainder in y direction (y columns)
+  int rz = nz % pz;   // Remainder in z direction (z depths)
+
+  int start_x = 0;
+  int start_y = 0;
+  int start_z = 0;
+  int end_x = 0;
+  int end_y = 0;
+  int end_z = 0;
+
+  if(rank < px) { // First row of processes
+    start_y = 1;
+  }
+
+  if(rank % px == 0) { // First column of processes
+    start_x = 1;
+  }
+
+  if (rank < px * py) { // First layer of processes
+    start_z = 1;
+  }
+
+  if(rank % px == px - 1) { // Last column of processes
+    end_x = 1;
+  }
+
+  if(rank >= px * (py - 1)) { // Last row of processes
+    end_y = 1;
+  }
+
+  if(rank >= px * py * (pz - 1)) { // Last layer of processes
+    end_z = 1;
+  }
+
+  const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
+  const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
+  const int back_rank = start_y == 0 ? rank - px : MPI_PROC_NULL;
+  const int front_rank = end_y == 0 ? rank + px : MPI_PROC_NULL;
+  const int down_rank = start_z == 0 ? rank - (px * py) : MPI_PROC_NULL;
+  const int up_rank = end_z == 0 ? rank + (px * py) : MPI_PROC_NULL;
+
+  int subdom_nx = nx / px + (rank % px < rx ? 1 : 0);  // Give one additional row to the first 'rx' processes from the top
+  int subdom_ny = ny / py + (rank / px < ry ? 1 : 0);  // Give one additional column to the first 'ry' processes from the left
+  int subdom_nz = nz / pz + (rank / (px * py) < rz ? 1 : 0);  // Give one additional depth to the first 'rz' processes from the front
+
+  // printf("Solving problem %d:\n", problem_id);
+  // printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
+  //        dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
+  // printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ex, ey, ez, hx, hy, hz;
-  if(init_data(&ex, "ex", nx, ny, nz, dx, dy, dz, 0.) ||
-     init_data(&ey, "ey", nx, ny, nz, dx, dy, dz, 0.) ||
-     init_data(&ez, "ez", nx, ny, nz, dx, dy, dz, 0.) ||
-     init_data(&hx, "hx", nx, ny - 1, nz - 1, dx, dy, dz, 0.) ||
-     init_data(&hy, "hy", nx - 1, ny, nz - 1, dx, dy, dz, 0.) ||
-     init_data(&hz, "hz", nx - 1, ny - 1, nz, dx, dy, dz, 0.)) {
+  if(init_data(&ex, "ex", subdom_nx, subdom_ny, subdom_nz, dx, dy, dz, 0.) ||
+     init_data(&ey, "ey", subdom_nx, subdom_ny, subdom_nz, dx, dy, dz, 0.) ||
+     init_data(&ez, "ez", subdom_nx, subdom_ny, subdom_nz, dx, dy, dz, 0.) ||
+     init_data(&hx, "hx", subdom_nx, subdom_ny - end_y, subdom_nz - end_z, dx, dy, dz, 0.) ||
+     init_data(&hy, "hy", subdom_nx - end_x, subdom_ny, subdom_nz - end_z, dx, dy, dz, 0.) ||
+     init_data(&hz, "hz", subdom_nx - end_x, subdom_ny - end_y, subdom_nz, dx, dy, dz, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
+
+  double *row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
+  double *col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
+  double *depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
+  double *recv_row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
+  double *recv_col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
+  double *recv_depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
 
   double start = GET_TIME();
 
@@ -203,38 +347,144 @@ int main(int argc, char **argv)
       fflush(stdout);
     }
 
+    MPI_Request row_requests[2];
+    MPI_Request col_requests[2];
+    MPI_Request depth_requests[2];
+
+    get_row(row_buffer, &ey, &ez, 0);   // Get the first row to send to the top neighbor
+    get_col(col_buffer, &ex, &ez, 0);   // Get the first column to send to the left neighbor
+    get_depth(depth_buffer, &ex, &ey, 0); // Get the first depth to send to the back neighbor
+
+    MPI_Isend(row_buffer, subdom_nx, MPI_DOUBLE, back_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, subdom_nx, MPI_DOUBLE, front_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+
+    MPI_Isend(col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
+
+    MPI_Isend(depth_buffer, subdom_nz, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
+    MPI_Irecv(recv_depth_buffer, subdom_nz, MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
+
+
     // update hx, hy and hz
     double chy = dt / (dy * mu);
     double chz = dt / (dz * mu);
-    for (int k = 0; k < nz - 1; k++) {
-      for(int j = 0; j < ny - 1; j++) {
-        for(int i = 0; i < nx; i++) {
+    for (int k = 0; k < subdom_nz - 1; k++) {
+      for(int j = 0; j < subdom_ny - 1; j++) {
+        for(int i = 0; i < subdom_nx; i++) {
           double hx_ijk =
-            GET(&hx, i, j, k) - chy * (GET(&ez, i, j + 1, k) - GET(&ez, i, j, k)) + chz * (GET(&ey, i, j, k + 1) - GET(&ey, i, j, k));
+            GET(&hx, i, j, k) 
+            - chy * (GET(&ez, i, j + 1, k) - GET(&ez, i, j, k)) 
+            + chz * (GET(&ey, i, j, k + 1) - GET(&ey, i, j, k));
           SET(&hx, i, j, k, hx_ijk);
         }
       }
     }
 
     double chx = dt / (dx * mu);
-    for (int k = 0; k < nz - 1; k++) {
-      for(int j = 0; j < ny; j++) {
-        for(int i = 0; i < nx - 1; i++) {
+    for (int k = 0; k < subdom_nz - 1; k++) {
+      for(int j = 0; j < subdom_ny; j++) {
+        for(int i = 0; i < subdom_nx - 1; i++) {
           double hy_ijk =
-            GET(&hy, i, j, k) + chx * (GET(&ez, i + 1, j, k) - GET(&ez, i, j, k)) - chz * (GET(&ex, i, j, k + 1) - GET(&ex, i, j, k));
+            GET(&hy, i, j, k) 
+            + chx * (GET(&ez, i + 1, j, k) - GET(&ez, i, j, k)) 
+            - chz * (GET(&ex, i, j, k + 1) - GET(&ex, i, j, k));
           SET(&hy, i, j, k, hy_ijk);
         }
       }
     }
 
-    for (int k = 0; k < nz; k++) {
-      for(int j = 0; j < ny - 1; j++) {
-        for(int i = 0; i < nx - 1; i++) {
+    for (int k = 0; k < subdom_nz; k++) {
+      for(int j = 0; j < subdom_ny - 1; j++) {
+        for(int i = 0; i < subdom_nx - 1; i++) {
           double hz_ijk =
-            GET(&hz, i, j, k) + chy * (GET(&ex, i, j + 1, k) - GET(&ex, i, j, k)) - chx * (GET(&ey, i + 1, j, k) - GET(&ey, i, j, k));
+            GET(&hz, i, j, k) 
+            + chy * (GET(&ex, i, j + 1, k) - GET(&ex, i, j, k)) 
+            - chx * (GET(&ey, i + 1, j, k) - GET(&ey, i, j, k));
           SET(&hz, i, j, k, hz_ijk);
         }
       }
+    }
+
+    MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
+    MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
+    MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
+
+    if (end_x == 0) {
+      for(int k = 0; k < subdom_nz - 1; k++) {
+        for(int i = 0; j < subdom_nx - 1; i++) {
+          double hx_ijk =
+            GET(&hx, i, subdom_ny - 1, k) 
+            - chy * (recv_col_buffer[(ex->ny * ex->nz) + (k * ez->ny) + i] - GET(&ez, i, subdom_ny - 1, k)) 
+            + chz * (GET(&ey, i, subdom_ny - 1, k + 1) - GET(&ey, i, subdom_ny - 1, k));
+          SET(&hx, i, subdom_ny - 1, k, hx_ijk);
+        }
+      }
+
+      for(int j = 0; j < subdom_ny - 1; j++) {
+        for(int i = 0; i < subdom_nx - 1; i++) {
+          double hz_ijk =
+            GET(&hz, i, j, subdom_nz - 1) 
+            + chy * (recv_col_buffer[(k * ex->ny) + j] - GET(&ex, i, j, subdom_nz - 1)) 
+            - chx * (GET(&ey, i + 1, j, subdom_nz - 1) - GET(&ey, i, j, subdom_nz - 1));
+          SET(&hz, i, j, subdom_nz - 1, hz_ijk);
+        }
+      }
+    }
+
+    if (end_y == 0) {
+      for(int k = 0; k < subdom_nz - 1; k++) {
+        for(int j = 0; j < subdom_ny - 1; j++) {
+          double hy_ijk =
+            GET(&hy, subdom_nx - 1, j, k) 
+            + chx * (recv_row_buffer[(ex->nx * ex->nz) + (k * ez->nx) + i] - GET(&ez, subdom_nx - 1, j, k)) 
+            - chz * (GET(&ex, subdom_nx - 1, j, k + 1) - GET(&ex, subdom_nx - 1, j, k));
+          SET(&hy, subdom_nx - 1, j, k, hy_ijk);
+        }
+      }
+
+      for(int j = 0; i < subdom_ny - 1; j++) {
+        for(int i = 0; j < subdom_nx - 1; i++) {
+          double hz_ijk =
+            GET(&hz, i, j, subdom_nz - 1) 
+            + chy * (GET(&ex, i, j + 1, subdom_nz - 1) - GET(&ex, i, j, subdom_nz - 1)) 
+            - chx * (recv_row_buffer[(j * ey->nx) + i] - GET(&ey, i, j, subdom_nz - 1));
+          SET(&hz, i, j, subdom_nz - 1, hz_ijk);
+        }
+      }
+    }
+
+    if (end_z == 0) {
+      for(int j = 0; j < subdom_ny - 1; j++) {
+        for(int i = 0; i < subdom_nx - 1; i++) {
+          double hx_ijk =
+            GET(&hx, i, j, subdom_nz - 1) 
+            - chy * (GET(&ez, i, j + 1, subdom_nz - 1) - GET(&ez, i, j, subdom_nz - 1)) 
+            + chz * (recv_depth_buffer[(ex->nx * ex->ny) + (j * ey->nx) + i] - GET(&ey, i, j, subdom_nz - 1));
+          SET(&hx, i, j, subdom_nz - 1, hx_ijk);
+        }
+      }
+
+      for(int j = 0; j < subdom_ny - 1; j++) {
+        for(int i = 0; i < subdom_nx - 1; i++) {
+          double hy_ijk =
+            GET(&hy, i, j, subdom_nz - 1) 
+            + chx * (GET(&ez, i + 1, j, subdom_nz - 1) - GET(&ez, i, j, subdom_nz - 1)) 
+            - chz * (recv_depth_buffer[(j * ex->nx) + i] - GET(&ex, i, j, subdom_nz - 1));
+          SET(&hy, i, j, subdom_nz - 1, hy_ijk);
+        }
+      }
+    }
+
+    if (end_x == 0 && end_y == 0) {
+      
+    }
+
+    if (end_x == 0 && end_z == 0) {
+
+    }
+
+    if (end_y == 0 && end_z == 0) {
+
     }
 
     // update ex, ey and ez

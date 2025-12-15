@@ -494,8 +494,8 @@ int main(int argc, char **argv)
       for(int j = 1; j < ny - 1; j++) {
         for(int i = 0; i < nx - 1; i++) {
           double ex_ijk = GET(&ex, i, j, k) +
-                         cey * (GET(&hz, i, j, k) - GET(&hz, i, j - 1, k)) -
-                         cez * (GET(&hy, i, j, k) - GET(&hy, i, j, k - 1));
+            cey * (GET(&hz, i, j, k) - GET(&hz, i, j - 1, k)) -
+            cez * (GET(&hy, i, j, k) - GET(&hy, i, j, k - 1));
           SET(&ex, i, j, k, ex_ijk);
         }
       }
@@ -505,8 +505,8 @@ int main(int argc, char **argv)
       for(int j = 0; j < ny - 1; j++) {
         for(int i = 1; i < nx - 1; i++) {
           double ey_ijk = GET(&ey, i, j, k) +
-                         cez * (GET(&hx, i, j, k) - GET(&hx, i, j, k - 1)) -
-                         cex * (GET(&hz, i, j, k) - GET(&hz, i - 1, j, k));
+            cez * (GET(&hx, i, j, k) - GET(&hx, i, j, k - 1)) -
+            cex * (GET(&hz, i, j, k) - GET(&hz, i - 1, j, k));
           SET(&ey, i, j, k, ey_ijk);
         }
       }
@@ -516,8 +516,8 @@ int main(int argc, char **argv)
       for(int j = 1; j < ny - 1; j++) {
         for(int i = 1; i < nx - 1; i++) {
           double ez_ijk = GET(&ez, i, j, k) +
-                         cex * (GET(&hy, i, j, k) - GET(&hy, i - 1, j, k)) -
-                         cey * (GET(&hx, i, j, k) - GET(&hx, i, j - 1, k));
+            cex * (GET(&hy, i, j, k) - GET(&hy, i - 1, j, k)) -
+            cey * (GET(&hx, i, j, k) - GET(&hx, i, j - 1, k));
           SET(&ez, i, j, k, ez_ijk);
         }
       }

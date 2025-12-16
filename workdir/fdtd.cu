@@ -23,53 +23,53 @@ struct data {
 #define GET(data, i, j) ((data)->values[(data)->nx * (j) + (i)])
 #define SET(data, i, j, val) ((data)->values[(data)->nx * (j) + (i)] = (val))
 
-__global__ void update_hx_kernel(data* old_hx, data* new_hx, const data* ez, double chy)
+__global__ void update_hx_kernel(data* hx, const data* ez, double chy)
 {
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
   int g_idx_top = g_idx + ez->nx; // index of the cell above in ez
-  int ncells = old_hx->nx * old_hx->ny;
-  int j_idx = g_idx / old_hx->nx;
-  int i_idx = g_idx % old_hx->nx;
+  int ncells = hx->nx * hx->ny;
+  int j_idx = g_idx / hx->nx;
+  int i_idx = g_idx % hx->nx;
 
-  if (g_idx >= ncells || j_idx >= old_hx->ny || j_idx < 0 || i_idx < 0 || i_idx >= old_hx->nx) return;
-  new_hx->values[g_idx] = old_hx->values[g_idx] - chy * (ez->values[g_idx_top] - ez->values[g_idx]);
+  if (g_idx >= ncells || j_idx >= hx->ny || j_idx < 0 || i_idx < 0 || i_idx >= hx->nx) return;
+  int newValue = hx->values[g_idx] - chy * (ez->values[g_idx_top] - ez->values[g_idx]);
 
-  old_hx->values[g_idx] = new_hx->values[g_idx];
+  hx->values[g_idx] = newValue;
 
 }
 
-__global__ void update_hy_kernel(data* old_hy, data* new_hy, const data* ez, double chx)
+__global__ void update_hy_kernel(data* hy, const data* ez, double chx)
 {
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
-  int ncells = old_hy->nx * old_hy->ny;
-  int j_idx = g_idx / old_hy->nx;
-  int i_idx = g_idx % old_hy->nx;
+  int ncells = hy->nx * hy->ny;
+  int j_idx = g_idx / hy->nx;
+  int i_idx = g_idx % hy->nx;
   int ez_idx = ez->nx * j_idx + i_idx; // index of the corresponding ez cell
 
-  if (g_idx >= ncells || j_idx >= old_hy->ny || j_idx < 0 || i_idx < 0 || i_idx >= old_hy->nx) return;
-  new_hy->values[g_idx] = old_hy->values[g_idx] + chx * (ez->values[ez_idx + 1] - ez->values[ez_idx]);
+  if (g_idx >= ncells || j_idx >= hy->ny || j_idx < 0 || i_idx < 0 || i_idx >= hy->nx) return;
+  int newValue = hy->values[g_idx] + chx * (ez->values[ez_idx + 1] - ez->values[ez_idx]);
 
-  old_hy->values[g_idx] = new_hy->values[g_idx];
+  hy->values[g_idx] = newValue;
 
 }
 
-__global__ void update_ez_kernel(data* old_ez, data* new_ez, const data* hx, const data* hy,
+__global__ void update_ez_kernel(data* ez, const data* hx, const data* hy,
                                  double cex, double cey)
 {
   int g_idx = blockIdx.x * blockDim.x + threadIdx.x;
   int g_idx_down = g_idx - hx->nx; // index of the cell above in ez
-  int ncells = old_ez->nx * old_ez->ny;
-  int i_idx = g_idx % old_ez->nx;
-  int j_idx = g_idx / old_ez->nx;
+  int ncells = ez->nx * ez->ny;
+  int i_idx = g_idx % ez->nx;
+  int j_idx = g_idx / ez->nx;
   int hy_idx = hy->nx * j_idx + i_idx; // index of the corresponding hy cell
 
-  if (g_idx >= ncells || j_idx < 1 || j_idx >= old_ez->ny - 1 || i_idx < 1 || i_idx >= old_ez->nx - 1) return;
+  if (g_idx >= ncells || j_idx < 1 || j_idx >= ez->ny - 1 || i_idx < 1 || i_idx >= ez->nx - 1) return;
 
-  new_ez->values[g_idx] = old_ez->values[g_idx] +
-                         cex * (hy->values[hy_idx] - hy->values[hy_idx - 1]) -
-                         cey * (hx->values[g_idx] - hx->values[g_idx_down]);
+  int newValue = ez->values[g_idx]
+                  + cex * (hy->values[hy_idx] - hy->values[hy_idx - 1])
+                  - cey * (hx->values[g_idx] - hx->values[g_idx_down]);
 
-  old_ez->values[g_idx] = new_ez->values[g_idx];
+  old_ez->values[g_idx] = newValue;
 
 }
 
@@ -286,15 +286,12 @@ int main(int argc, char **argv)
          dx * nx, dy * ny, dx, dy, nx, ny);
   printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
-  struct data ez_h, hx_h, hy_h, old_ez_h, old_hx_h, old_hy_h;
-  struct data *ez_d, *hx_d, *hy_d, *old_ez_d, *old_hx_d, *old_hy_d;
+  struct data ez_h, hx_h, hy_h;
+  struct data *ez_d, *hx_d, *hy_d;
 
   if(init_data(&ez_h, &ez_d, "ez", nx, ny, dx, dy, 0.) ||
      init_data(&hx_h, &hx_d, "hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.) ||
-     init_data(&old_ez_h, &old_ez_d, "old_ez", nx, ny, dx, dy, 0.) ||
-     init_data(&old_hx_h, &old_hx_d, "old_hx", nx, ny - 1, dx, dy, 0.) ||
-     init_data(&old_hy_h, &old_hy_d, "old_hy", nx - 1, ny, dx, dy, 0.)) {
+     init_data(&hy_h, &hy_d, "hy", nx - 1, ny, dx, dy, 0.)) {
     printf("Error: could not allocate data\n");
     return 1;
   }
@@ -311,17 +308,17 @@ int main(int argc, char **argv)
 
     // update hx and hy
     double chy = dt / (dy * mu);
-    update_hx_kernel<<<num_blocks_hx, num_threads>>>(old_hx_d, hx_d, ez_d, chy);
+    update_hx_kernel<<<num_blocks_hx, num_threads>>>(hx_d, ez_d, chy);
 
     double chx = dt / (dx * mu);
-    update_hy_kernel<<<num_blocks_hy, num_threads>>>(old_hy_d, hy_d, ez_d, chx);
+    update_hy_kernel<<<num_blocks_hy, num_threads>>>(hy_d, ez_d, chx);
 
     // ensure hx and hy are updated before updating ez
     cudaDeviceSynchronize();
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
-    update_ez_kernel<<<num_blocks_ez, num_threads>>>(old_ez_d, ez_d, hx_d, hy_d, cex, cey);
+    update_ez_kernel<<<num_blocks_ez, num_threads>>>(ez_d, hx_d, hy_d, cex, cey);
 
     // impose source
     double t = n * dt;
@@ -330,7 +327,6 @@ int main(int argc, char **argv)
     case 2:
       // sinusoidal excitation at 2.4 GHz in the middle of the domain
       add_source<<<1,1>>>(ez_d, sin(2. * M_PI * 2.4e9 * t));
-      add_source<<<1,1>>>(old_ez_d, sin(2. * M_PI * 2.4e9 * t));
       break;
     default:
       printf("Error: unknown source\n");
@@ -361,15 +357,10 @@ int main(int argc, char **argv)
   free_data(&ez_h);
   free_data(&hx_h);
   free_data(&hy_h);
-  free_data(&old_ez_h);
-  free_data(&old_hx_h);
-  free_data(&old_hy_h);
+
   free_data_gpu(ez_d);
   free_data_gpu(hx_d);
   free_data_gpu(hy_d);
-  free_data_gpu(old_ez_d);
-  free_data_gpu(old_hx_d);
-  free_data_gpu(old_hy_d);
 
   return 0;
 }

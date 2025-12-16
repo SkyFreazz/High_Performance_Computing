@@ -69,7 +69,7 @@ __global__ void update_ez_kernel(data* ez, const data* hx, const data* hy,
                   + cex * (hy->values[hy_idx] - hy->values[hy_idx - 1])
                   - cey * (hx->values[g_idx] - hx->values[g_idx_down]);
 
-  old_ez->values[g_idx] = newValue;
+  ez->values[g_idx] = newValue;
 
 }
 

@@ -1,0 +1,18 @@
+Rank 7: domain partitioning 2 x 2 x 2
+Rank 0: domain partitioning 2 x 2 x 2
+Rank 6: domain partitioning 2 x 2 x 2
+Rank 6: subdomain size 25 x 25 x 25
+Rank 2: domain partitioning 2 x 2 x 2
+Rank 2: subdomain size 25 x 25 x 25
+Rank 3: domain partitioning 2 x 2 x 2
+Rank 3: subdomain size 25 x 25 x 25
+Rank 4: domain partitioning 2 x 2 x 2
+Rank 4: subdomain size 25 x 25 x 25
+Rank 7: subdomain size 25 x 25 x 25
+Rank 5: domain partitioning 2 x 2 x 2
+Rank 5: subdomain size 25 x 25 x 25
+Rank 0: subdomain size 25 x 25 x 25
+Rank 1: domain partitioning 2 x 2 x 2
+Rank 1: subdomain size 25 x 25 x 25
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 10155231 ON nic5-w064 CANCELLED AT 2025-12-16T19:57:38 ***

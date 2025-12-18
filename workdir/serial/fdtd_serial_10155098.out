@@ -1,0 +1,47 @@
+Running problem 1 on 1 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 2 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+finish to initialize data on rank 2
+Running problem 1 on 4 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 6 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 7 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 8 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+finish to initialize data on rank 8
+Running problem 1 on 0 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+finish to initialize data on rank 1
+finish to initialize data on rank 4
+Running problem 1 on 5 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+finish to initialize data on rank 6
+finish to initialize data on rank 0
+finish to initialize data on rank 7
+finish to initialize data on rank 5
+Running problem 1 on 3 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+finish to initialize data on rank 3
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 10155098 ON nic5-w028 CANCELLED AT 2025-12-16T19:36:38 ***

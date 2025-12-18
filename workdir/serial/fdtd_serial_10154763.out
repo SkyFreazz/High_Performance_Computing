@@ -1,0 +1,3 @@
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 10154763 ON nic5-w042 CANCELLED AT 2025-12-16T18:45:23 ***
+slurmstepd: error: *** STEP 10154763.0 ON nic5-w042 CANCELLED AT 2025-12-16T18:45:23 ***

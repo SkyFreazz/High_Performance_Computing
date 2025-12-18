@@ -1,0 +1,39 @@
+Running problem 1 on 0 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 2 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 3 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 7 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 8 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 5 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 6 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 4 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+Running problem 1 on 1 ranks
+Solving problem 1:
+ - space 0.3125m x 0.3125m x 0.3125m (dx=0.00625, dy=0.00625, dz=0.00625; nx=50, ny=50, nz=50)
+ - time 3.68285e-09s (dt=7.3657e-12, nt=500)
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** STEP 10155095.0 ON nic5-w054 CANCELLED AT 2025-12-16T19:33:34 ***
+slurmstepd: error: *** JOB 10155095 ON nic5-w054 CANCELLED AT 2025-12-16T19:33:34 ***

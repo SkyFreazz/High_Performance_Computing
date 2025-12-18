@@ -1,0 +1,51 @@
+Rank 7 starting time step 0
+Rank 3 starting time step 0
+Rank 8 starting time step 0
+Rank 6 starting time step 0
+Start H update on rank 3 at time step 0
+Finish hx update on rank 3 at time step 0
+Start H update on rank 8 at time step 0
+finish hy update on rank 3 at time step 0
+Finish hx update on rank 8 at time step 0
+finish hz update on rank 3 at time step 0
+finish hy update on rank 8 at time step 0
+finish hz update on rank 8 at time step 0
+Start H update on rank 6 at time step 0
+Finish hx update on rank 6 at time step 0
+finish hy update on rank 6 at time step 0
+finish hz update on rank 6 at time step 0
+Rank 5 starting time step 0
+Rank 1 starting time step 0
+Start H update on rank 1 at time step 0
+Finish hx update on rank 1 at time step 0
+finish hy update on rank 1 at time step 0
+finish hz update on rank 1 at time step 0
+Rank 2 starting time step 0
+Rank 4 starting time step 0
+Start H update on rank 5 at time step 0
+Finish hx update on rank 5 at time step 0
+finish hy update on rank 5 at time step 0
+finish hz update on rank 5 at time step 0
+Start H update on rank 7 at time step 0
+Start H update on rank 4 at time step 0
+Finish hx update on rank 7 at time step 0
+Finish hx update on rank 4 at time step 0
+finish hy update on rank 7 at time step 0
+finish hy update on rank 4 at time step 0
+finish hz update on rank 7 at time step 0
+finish hz update on rank 4 at time step 0
+Start H update on rank 2 at time step 0
+Finish hx update on rank 2 at time step 0
+finish hy update on rank 2 at time step 0
+finish hz update on rank 2 at time step 0
+Rank 0 starting time step 0
+Start H update on rank 0 at time step 0
+Finish hx update on rank 0 at time step 0
+finish hy update on rank 0 at time step 0
+finish hz update on rank 0 at time step 0
+finish Waitall on rank 0 at time step 0
+finish Waitall on rank 1 at time step 0
+finish Waitall on rank 2 at time step 0
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** STEP 10155157.0 ON nic5-w007 CANCELLED AT 2025-12-16T19:44:02 ***
+slurmstepd: error: *** JOB 10155157 ON nic5-w007 CANCELLED AT 2025-12-16T19:44:02 ***

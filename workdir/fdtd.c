@@ -4,6 +4,8 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+#include <mpi.h>
+#include <stdbool.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -42,7 +44,7 @@ int init_data(struct data *data, const char *name, int nx, int ny, int nz, doubl
 
 void free_data(struct data *data) { free(data->values); }
 
-int write_data_vtk(struct data *data, int step, int rank)
+int write_data_vtk(struct data *data, int global_x, int global_y, int global_z, float origin_x, float origin_y, float origin_z, int step, int rank)
 {
   char out[512];
   if(strlen(data->name) > 256) {
@@ -87,7 +89,7 @@ int write_data_vtk(struct data *data, int step, int rank)
               "  <AppendedData encoding=\"raw\">\n_",
           data->nx - 1, data->ny - 1, data->nz - 1,
           data->dx, data->dy, data->dz,
-          0., 0., 0.,
+          origin_x, origin_y, origin_z,
           data->nx - 1, data->ny - 1, data->nz - 1,
           data->name);
 
@@ -263,7 +265,7 @@ int main(int argc, char **argv)
   }
 
   int* partitions = malloc(3 * sizeof(int));
-  partition_domain(partitions, nx, ny, nz, num_ranks);
+  partition_domain_3d(partitions, nx, ny, nz, num_ranks);
   int px = partitions[0];
   int py = partitions[1];
   int pz = partitions[2];
@@ -318,6 +320,7 @@ int main(int argc, char **argv)
   // printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
   //        dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
   // printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
+  // fflush(stdout);
 
   struct data ex, ey, ez, hx, hy, hz;
   if(init_data(&ex, "ex", subdom_nx, subdom_ny, subdom_nz, dx, dy, dz, 0.) ||
@@ -340,36 +343,35 @@ int main(int argc, char **argv)
   double start = GET_TIME();
 
   for(int n = 0; n < nt; n++) {
-    if(n && (n % (nt / 10)) == 0) {
-      double time_sofar = GET_TIME() - start;
-      double eta = (nt - n) * time_sofar / n;
-      printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
-      fflush(stdout);
-    }
+    // if(n && (n % (nt / 10)) == 0) {
+    //   double time_sofar = GET_TIME() - start;
+    //   double eta = (nt - n) * time_sofar / n;
+    //   printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
+    //   fflush(stdout);
+    // }
 
     MPI_Request row_requests[2];
     MPI_Request col_requests[2];
     MPI_Request depth_requests[2];
 
-    get_row(row_buffer, &ey, &ez, 0);   // Get the first row to send to the top neighbor
-    get_col(col_buffer, &ex, &ez, 0);   // Get the first column to send to the left neighbor
+    get_row(row_buffer, &ex, &ez, 0);   // Get the first row to send to the top neighbor
+    get_col(col_buffer, &ey, &ez, 0);   // Get the first column to send to the left neighbor
     get_depth(depth_buffer, &ex, &ey, 0); // Get the first depth to send to the back neighbor
 
-    MPI_Isend(row_buffer, subdom_nx, MPI_DOUBLE, back_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
-    MPI_Irecv(recv_row_buffer, subdom_nx, MPI_DOUBLE, front_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+    MPI_Isend(row_buffer, 2 * subdom_nx * subdom_nz, MPI_DOUBLE, back_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, 2 * subdom_nx * subdom_nz, MPI_DOUBLE, front_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
-    MPI_Isend(col_buffer, subdom_ny, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
-    MPI_Irecv(recv_col_buffer, subdom_ny, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
+    MPI_Isend(col_buffer, 2 * subdom_ny * subdom_nz, MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(recv_col_buffer, 2 * subdom_ny * subdom_nz, MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
-    MPI_Isend(depth_buffer, subdom_nz, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
-    MPI_Irecv(recv_depth_buffer, subdom_nz, MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
-
+    MPI_Isend(depth_buffer, 2 * subdom_nx * subdom_ny, MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
+    MPI_Irecv(recv_depth_buffer, 2 * subdom_nx * subdom_ny, MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
 
     // update hx, hy and hz
     double chy = dt / (dy * mu);
     double chz = dt / (dz * mu);
-    for (int k = 0; k < subdom_nz - 1; k++) {
-      for(int j = 0; j < subdom_ny - 1; j++) {
+    for (int k = 0; k < subdom_nz - 2; k++) {
+      for(int j = 0; j < subdom_ny - 2; j++) {
         for(int i = 0; i < subdom_nx; i++) {
           double hx_ijk =
             GET(&hx, i, j, k) 
@@ -381,9 +383,9 @@ int main(int argc, char **argv)
     }
 
     double chx = dt / (dx * mu);
-    for (int k = 0; k < subdom_nz - 1; k++) {
+    for (int k = 0; k < subdom_nz - 2; k++) {
       for(int j = 0; j < subdom_ny; j++) {
-        for(int i = 0; i < subdom_nx - 1; i++) {
+        for(int i = 0; i < subdom_nx - 2; i++) {
           double hy_ijk =
             GET(&hy, i, j, k) 
             + chx * (GET(&ez, i + 1, j, k) - GET(&ez, i, j, k)) 
@@ -394,8 +396,8 @@ int main(int argc, char **argv)
     }
 
     for (int k = 0; k < subdom_nz; k++) {
-      for(int j = 0; j < subdom_ny - 1; j++) {
-        for(int i = 0; i < subdom_nx - 1; i++) {
+      for(int j = 0; j < subdom_ny - 2; j++) {
+        for(int i = 0; i < subdom_nx - 2; i++) {
           double hz_ijk =
             GET(&hz, i, j, k) 
             + chy * (GET(&ex, i, j + 1, k) - GET(&ex, i, j, k)) 
@@ -409,90 +411,121 @@ int main(int argc, char **argv)
     MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
 
-    if (end_x == 0) {
-      for(int k = 0; k < subdom_nz - 1; k++) {
-        for(int i = 0; j < subdom_nx - 1; i++) {
+    if (end_y == 0) {
+      for(int k = 0; k < subdom_nz - 2; k++) {
+        for(int i = 0; i < subdom_nx; i++) {
           double hx_ijk =
             GET(&hx, i, subdom_ny - 1, k) 
-            - chy * (recv_col_buffer[(ex->ny * ex->nz) + (k * ez->ny) + i] - GET(&ez, i, subdom_ny - 1, k)) 
+            - chy * (recv_row_buffer[(ex.ny * ex.nz) + (k * ez.ny) + i] - GET(&ez, i, subdom_ny - 1, k)) 
             + chz * (GET(&ey, i, subdom_ny - 1, k + 1) - GET(&ey, i, subdom_ny - 1, k));
           SET(&hx, i, subdom_ny - 1, k, hx_ijk);
         }
       }
 
-      for(int j = 0; j < subdom_ny - 1; j++) {
-        for(int i = 0; i < subdom_nx - 1; i++) {
+      for(int k = 0; k < subdom_nz; k++) {
+        for(int i = 0; i < subdom_nx - 2; i++) {
           double hz_ijk =
-            GET(&hz, i, j, subdom_nz - 1) 
-            + chy * (recv_col_buffer[(k * ex->ny) + j] - GET(&ex, i, j, subdom_nz - 1)) 
-            - chx * (GET(&ey, i + 1, j, subdom_nz - 1) - GET(&ey, i, j, subdom_nz - 1));
-          SET(&hz, i, j, subdom_nz - 1, hz_ijk);
+            GET(&hz, i, subdom_ny - 1, k) 
+            + chy * (recv_row_buffer[(k * ex.ny) + i] - GET(&ex, i, subdom_ny - 1, k)) 
+            - chx * (GET(&ey, i + 1, subdom_ny - 1, k) - GET(&ey, i, subdom_ny - 1, k));
+          SET(&hz, i, subdom_ny - 1, k, hz_ijk);
         }
       }
     }
 
-    if (end_y == 0) {
-      for(int k = 0; k < subdom_nz - 1; k++) {
-        for(int j = 0; j < subdom_ny - 1; j++) {
+    if (end_x == 0) {
+      for(int k = 0; k < subdom_nz - 2; k++) {
+        for(int j = 0; j < subdom_ny; j++) {
           double hy_ijk =
             GET(&hy, subdom_nx - 1, j, k) 
-            + chx * (recv_row_buffer[(ex->nx * ex->nz) + (k * ez->nx) + i] - GET(&ez, subdom_nx - 1, j, k)) 
+            + chx * (recv_col_buffer[(ey.nx * ey.nz) + (k * ez.nx) + j] - GET(&ez, subdom_nx - 1, j, k)) 
             - chz * (GET(&ex, subdom_nx - 1, j, k + 1) - GET(&ex, subdom_nx - 1, j, k));
           SET(&hy, subdom_nx - 1, j, k, hy_ijk);
         }
       }
 
-      for(int j = 0; i < subdom_ny - 1; j++) {
-        for(int i = 0; j < subdom_nx - 1; i++) {
+      for(int k = 0; k < subdom_nz; k++) {
+        for(int j = 0; j < subdom_ny - 2; j++) {
           double hz_ijk =
-            GET(&hz, i, j, subdom_nz - 1) 
-            + chy * (GET(&ex, i, j + 1, subdom_nz - 1) - GET(&ex, i, j, subdom_nz - 1)) 
-            - chx * (recv_row_buffer[(j * ey->nx) + i] - GET(&ey, i, j, subdom_nz - 1));
-          SET(&hz, i, j, subdom_nz - 1, hz_ijk);
+            GET(&hz, subdom_nx - 1, j, k) 
+            + chy * (GET(&ex, subdom_nx - 1, j + 1, k) - GET(&ex, subdom_nx - 1, j, k)) 
+            - chx * (recv_col_buffer[(k * ey.nx) + j] - GET(&ey, subdom_nx - 1, j, k));
+          SET(&hz, subdom_nx - 1, j, k, hz_ijk);
         }
       }
     }
 
     if (end_z == 0) {
-      for(int j = 0; j < subdom_ny - 1; j++) {
-        for(int i = 0; i < subdom_nx - 1; i++) {
+      for(int j = 0; j < subdom_ny - 2; j++) {
+        for(int i = 0; i < subdom_nx; i++) {
           double hx_ijk =
             GET(&hx, i, j, subdom_nz - 1) 
             - chy * (GET(&ez, i, j + 1, subdom_nz - 1) - GET(&ez, i, j, subdom_nz - 1)) 
-            + chz * (recv_depth_buffer[(ex->nx * ex->ny) + (j * ey->nx) + i] - GET(&ey, i, j, subdom_nz - 1));
+            + chz * (recv_depth_buffer[(ex.nx * ex.ny) + (j * ey.nx) + i] - GET(&ey, i, j, subdom_nz - 1));
           SET(&hx, i, j, subdom_nz - 1, hx_ijk);
         }
       }
 
-      for(int j = 0; j < subdom_ny - 1; j++) {
-        for(int i = 0; i < subdom_nx - 1; i++) {
+      for(int j = 0; j < subdom_ny; j++) {
+        for(int i = 0; i < subdom_nx - 2; i++) {
           double hy_ijk =
             GET(&hy, i, j, subdom_nz - 1) 
             + chx * (GET(&ez, i + 1, j, subdom_nz - 1) - GET(&ez, i, j, subdom_nz - 1)) 
-            - chz * (recv_depth_buffer[(j * ex->nx) + i] - GET(&ex, i, j, subdom_nz - 1));
+            - chz * (recv_depth_buffer[(j * ex.nx) + i] - GET(&ex, i, j, subdom_nz - 1));
           SET(&hy, i, j, subdom_nz - 1, hy_ijk);
         }
       }
     }
 
     if (end_x == 0 && end_y == 0) {
-      
+      for(int k = 0; k < subdom_nz; k++) {
+        double hz_ijk =
+          GET(&hz, subdom_nx - 1, subdom_ny - 1, k) 
+          + chy * (recv_row_buffer[(k * ex.ny) + (subdom_nx - 1)] - GET(&ex, subdom_nx - 1, subdom_ny - 1, k)) 
+          - chx * (recv_col_buffer[(k * ey.nx) + (subdom_ny - 1)] - GET(&ey, subdom_nx - 1, subdom_ny - 1, k));
+        SET(&hz, subdom_nx - 1, subdom_ny - 1, k, hz_ijk);
+      }
     }
 
     if (end_x == 0 && end_z == 0) {
-
+      for(int j = 0; j < subdom_ny; j++) {
+        double hy_ijk =
+          GET(&hy, subdom_nx - 1, j, subdom_nz - 1) 
+          + chx * (recv_col_buffer[(ey.nx * ey.nz) + ((subdom_nz - 1) * ez.nx) + j] - GET(&ez, subdom_nx - 1, j, subdom_nz - 1)) 
+          - chz * (recv_depth_buffer[(j * ex.nx) + (subdom_nx - 1)] - GET(&ex, subdom_nx - 1, j, subdom_nz - 1));
+        SET(&hy, subdom_nx - 1, j, subdom_nz - 1, hy_ijk);
+      }
     }
 
     if (end_y == 0 && end_z == 0) {
-
+      for(int i = 0; i < subdom_nx; i++) {
+        double hx_ijk =
+          GET(&hx, i, subdom_ny - 1, subdom_nz - 1) 
+          - chy * (recv_row_buffer[(ex.ny * ex.nz) + ((subdom_nz - 1) * ez.ny) + i] - GET(&ez, i, subdom_ny - 1, subdom_nz - 1)) 
+          + chz * (recv_depth_buffer[(ex.nx * ex.ny) + ((subdom_ny - 1) * ey.nx) + i] - GET(&ey, i, subdom_ny - 1, subdom_nz - 1));
+        SET(&hx, i, subdom_ny - 1, subdom_nz - 1, hx_ijk);
+      }
     }
+
+    get_row(row_buffer, &hx, &hz, subdom_ny - end_y - 1);   // Get the first row to send to the top neighbor
+    get_col(col_buffer, &hy, &hz, subdom_nx - end_x - 1);   // Get the first column to send to the left neighbor
+    get_depth(depth_buffer, &hx, &hy, subdom_nz - end_z - 1); // Get the first depth to send to the back neighbor
+
+    MPI_Isend(row_buffer, 2 * ((subdom_nz - end_z) * (subdom_nx - end_x)), MPI_DOUBLE, front_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
+    MPI_Irecv(recv_row_buffer, 2 * ((subdom_nz - end_z) * (subdom_nx - end_x)), MPI_DOUBLE, back_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
+
+    MPI_Isend(col_buffer, 2 * ((subdom_nz - end_z) * (subdom_ny - end_y)), MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
+    MPI_Irecv(recv_col_buffer, 2 * ((subdom_nz - end_z) * (subdom_ny - end_y)), MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
+
+    MPI_Isend(depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_z)), MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
+    MPI_Irecv(recv_depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_z)), MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
 
     // update ex, ey and ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps), cez = dt / (dz * eps);
 
-    for (int k = 1; k < nz -1; k++) {
-      for(int j = 1; j < ny - 1; j++) {
-        for(int i = 0; i < nx - 1; i++) {
+    for (int k = 1; k < subdom_nz - end_z; k++) {
+      for(int j = 1; j < subdom_ny - end_y; j++) {
+        for(int i = 0; i < subdom_nx - end_x; i++) {
           double ex_ijk = GET(&ex, i, j, k) +
             cey * (GET(&hz, i, j, k) - GET(&hz, i, j - 1, k)) -
             cez * (GET(&hy, i, j, k) - GET(&hy, i, j, k - 1));
@@ -501,9 +534,9 @@ int main(int argc, char **argv)
       }
     }
 
-    for (int k = 1; k < nz - 1; k++) {
-      for(int j = 0; j < ny - 1; j++) {
-        for(int i = 1; i < nx - 1; i++) {
+    for (int k = 1; k < subdom_nz - end_z; k++) {
+      for(int j = 0; j < subdom_ny - end_y; j++) {
+        for(int i = 1; i < subdom_nx - end_x; i++) {
           double ey_ijk = GET(&ey, i, j, k) +
             cez * (GET(&hx, i, j, k) - GET(&hx, i, j, k - 1)) -
             cex * (GET(&hz, i, j, k) - GET(&hz, i - 1, j, k));
@@ -512,9 +545,9 @@ int main(int argc, char **argv)
       }
     }
 
-    for (int k = 0; k < nz - 1; k++) {
-      for(int j = 1; j < ny - 1; j++) {
-        for(int i = 1; i < nx - 1; i++) {
+    for (int k = 0; k < subdom_nz - end_z; k++) {
+      for(int j = 1; j < subdom_ny - end_y; j++) {
+        for(int i = 1; i < subdom_nx - end_x; i++) {
           double ez_ijk = GET(&ez, i, j, k) +
             cex * (GET(&hy, i, j, k) - GET(&hy, i - 1, j, k)) -
             cey * (GET(&hx, i, j, k) - GET(&hx, i, j - 1, k));
@@ -523,33 +556,152 @@ int main(int argc, char **argv)
       }
     }
 
-    // impose source
-    double t = n * dt;
-    switch(problem_id) {
-    case 1:
-    case 2:
-      // sinusoidal excitation at 2.4 GHz in the middle of the domain
-      SET(&ez, nx / 2, ny / 2, nz / 2, sin(2. * M_PI * 2.4e9 * t));
-      break;
-    default:
-      printf("Error: unknown source\n");
-      break;
+    MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
+    MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
+    MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
+
+    if (start_y == 0) {
+      for(int k = 1; k < subdom_nz - end_z; k++) {
+        for(int i = 0; i < subdom_nx - end_x; i++) {
+          double ex_ijk =
+            GET(&ex, i, 0, k) 
+            - cey * (recv_row_buffer[(hx.ny * hx.nz) + (k * hz.ny) + i] - GET(&hz, i, 0, k)) 
+            + cez * (GET(&hy, i, 0, k - 1) - GET(&hy, i, 0, k));
+          SET(&ex, i, 0, k, ex_ijk);
+        }
+      }
+
+      for(int k = 0; k < subdom_nz - end_z; k++) {
+        for(int i = 1; i < subdom_nx - end_x; i++) {
+          double ez_ijk =
+            GET(&ez, i, 0, k) 
+            + cey * (recv_row_buffer[(k * hx.ny) + i] - GET(&hx, i, 0, k)) 
+            - cex * (GET(&hy, i - 1, 0, k) - GET(&hy, i, 0, k));
+          SET(&ez, i, 0, k, ez_ijk);
+        }
+      }
     }
+
+    if (start_x == 0) {
+      for(int k = 1; k < subdom_nz - end_z; k++) {
+        for(int j = 0; j < subdom_ny - end_y; j++) {
+          double ey_ijk =
+            GET(&ey, 0, j, k) 
+            + cex * (recv_col_buffer[(hy.nx * hy.nz) + (k * hz.nx) + j] - GET(&hz, 0, j, k)) 
+            - cez * (GET(&hx, 0, j, k - 1) - GET(&hx, 0, j, k));
+          SET(&ey, 0, j, k, ey_ijk);
+        }
+      }
+
+      for(int k = 0; k < subdom_nz - end_z; k++) {
+        for(int j = 1; j < subdom_ny - end_y; j++) {
+          double ez_ijk =
+            GET(&ez, 0, j, k) 
+            + cey * (GET(&hx, 0, j - 1, k) - GET(&hx, 0, j, k)) 
+            - cex * (recv_col_buffer[(k * hy.nx) + j] - GET(&hy, 0, j, k));
+          SET(&ez, 0, j, k, ez_ijk);
+        }
+      }
+    }
+
+    if (start_z == 0) {
+      for(int j = 1; j < subdom_ny - end_y; j++) {
+        for(int i = 0; i < subdom_nx - end_x; i++) {
+          double ex_ijk =
+            GET(&ex, i, j, 0) 
+            - cey * (GET(&hz, i, j - 1, 0) - GET(&hz, i, j, 0)) 
+            + cez * (recv_depth_buffer[(hx.nx * hx.ny) + (j * hy.nx) + i] - GET(&hy, i, j, 0));
+          SET(&ex, i, j, 0, ex_ijk);
+        }
+      }
+
+      for(int j = 0; j < subdom_ny - end_y; j++) {
+        for(int i = 1; i < subdom_nx - end_x; i++) {
+          double ey_ijk =
+            GET(&ey, i, j, 0) 
+            + cex * (GET(&hz, i - 1, j, 0) - GET(&hz, i, j, 0)) 
+            - cez * (recv_depth_buffer[(j * hx.nx) + i] - GET(&hx, i, j, 0));
+          SET(&ey, i, j, 0, ey_ijk);
+        }
+      }
+    }
+
+    if (start_x == 0 && start_y == 0) {
+      for(int k = 0; k < subdom_nz - end_z; k++) {
+        double ez_ijk =
+          GET(&ez, 0, 0, k) 
+          + cey * (recv_row_buffer[(k * hx.ny) + (0)] - GET(&hx, 0, 0, k)) 
+          - cex * (recv_col_buffer[(k * hy.nx) + (0)] - GET(&hy, 0, 0, k));
+        SET(&ez, 0, 0, k, ez_ijk);
+      }
+    }
+
+    if (start_x == 0 && start_z == 0) {
+      for(int j = 0; j < subdom_ny - end_y; j++) {
+        double ey_ijk =
+          GET(&ey, 0, j, 0) 
+          + cex * (recv_col_buffer[(hy.nx * hy.nz) + ((0) * hz.nx) + j] - GET(&hz, 0, j, 0)) 
+          - cez * (recv_depth_buffer[(j * hx.nx) + (0)] - GET(&hx, 0, j, 0));
+        SET(&ey, 0, j, 0, ey_ijk);
+      }
+    }
+
+    if (start_y == 0 && start_z == 0) {
+      for(int i = 0; i < subdom_nx - end_x; i++) {
+        double ex_ijk =
+          GET(&ex, i, 0, 0) 
+          - cey * (recv_row_buffer[(hx.ny * hx.nz) + ((0) * hz.ny) + i] - GET(&hz, i, 0, 0)) 
+          + cez * (recv_depth_buffer[(hx.nx * hx.ny) + ((0) * hy.nx) + i] - GET(&hy, i, 0, 0));
+        SET(&ex, i, 0, 0, ex_ijk);
+      }
+    }
+
+    int local_start_x = rank % px * (int)(nx / px) + (rank % px < rx ? rank % px : rx);
+    int local_end_x = local_start_x + subdom_nx - 1;
+    int local_start_y = rank / px * (int)(ny / py) + (rank / px < ry ? rank / px : ry);
+    int local_end_y = local_start_y + subdom_ny - 1;
+    int local_start_z = rank / (px * py) * (int)(nz / pz) + (rank / (px * py) < rz ? rank / (px * py) : rz);
+    int local_end_z = local_start_z + subdom_nz - 1;
+
+    if (local_start_x <= nx / 2 && local_end_x >= nx / 2 &&
+        local_start_y <= ny / 2 && local_end_y >= ny / 2 &&
+        local_start_z <= nz / 2 && local_end_z >= nz / 2) {
+      // impose source
+      double t = n * dt;
+      switch(problem_id) {
+      case 1:
+      case 2:
+        // sinusoidal excitation at 2.4 GHz in the middle of the domain
+        SET(&ez, nx / 2 - local_start_x , ny / 2 - local_start_y, nz / 2 - local_start_z, sin(2. * M_PI * 2.4e9 * t));
+        break;
+      default:
+        printf("Error: unknown source\n");
+        break;
+      }
+    }
+
+    local_start_x = local_start_x - (rank % px);
+    local_start_y = local_start_y - (int)(rank / py);
+    local_start_z = local_start_z - (int)(rank / (px * py));
+
+    float origin_x = local_start_x * dx;
+    float origin_y = local_start_y * dy;
+    float origin_z = local_start_z * dz;
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ex, n, 0);
-      write_data_vtk(&ey, n, 0);
-      write_data_vtk(&ez, n, 0);
+      write_data_vtk(&ex, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
+      write_data_vtk(&ey, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
+      write_data_vtk(&ez, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
   }
 
   // write VTK manifest, linking to individual step data files
-  write_manifest_vtk("ex", dt, nt, sampling_rate, 1);
-  write_manifest_vtk("ey", dt, nt, sampling_rate, 1);
-  write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
+  write_manifest_vtk("ex", dt, nt, sampling_rate, num_ranks);
+  write_manifest_vtk("ey", dt, nt, sampling_rate, num_ranks);
+  write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
   // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
 
@@ -563,6 +715,16 @@ int main(int argc, char **argv)
   free_data(&hx);
   free_data(&hy);
   free_data(&hz);
+
+  free(partitions);
+  free(row_buffer);
+  free(col_buffer);
+  free(depth_buffer);
+  free(recv_row_buffer);
+  free(recv_col_buffer);
+  free(recv_depth_buffer);
+
+  MPI_Finalize();
 
   return 0;
 }

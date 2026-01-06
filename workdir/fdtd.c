@@ -187,10 +187,10 @@ int main(int argc, char **argv)
 {
   MPI_Init(&argc, &argv);
 
-  if(argc != 2) {
-    printf("Usage: %s problem_id\n", argv[0]);
-    return 1;
-  }
+  //if(argc != 2) {
+  //  printf("Usage: %s problem_id\n", argv[0]);
+  //  return 1;
+  //}
 
   int num_ranks;
   MPI_Comm_size(MPI_COMM_WORLD, &num_ranks);
@@ -205,6 +205,9 @@ int main(int argc, char **argv)
   double mu = 1.2566370614359173e-06;
 
   int problem_id = atoi(argv[1]);
+
+  bool manual_size = (argc >= 4);
+
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
@@ -215,7 +218,7 @@ int main(int argc, char **argv)
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = 2500;
+    nx = ny = 5000;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
@@ -223,6 +226,11 @@ int main(int argc, char **argv)
   default:
     printf("Error: unknown problem id %d\n", problem_id);
     return 1;
+  }
+
+  if (manual_size) {
+    nx = atoi(argv[2]);
+    ny = atoi(argv[3]);
   }
 
   int* partitions = malloc(2 * sizeof(int));
@@ -420,7 +428,7 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ez, nx, ny, origin_x, origin_y, n, rank);
+      //write_data_vtk(&ez, nx, ny, origin_x, origin_y, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
@@ -428,7 +436,7 @@ int main(int argc, char **argv)
 
   if (rank == 0) {
     // write VTK manifest, linking to individual step data files
-    write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
+    //write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
     // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
     // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
   }

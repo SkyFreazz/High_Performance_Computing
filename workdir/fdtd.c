@@ -182,13 +182,13 @@ void get_row(double *buffer, struct data *data1, struct data *data2, int j)
 {
   for (int k = 0; k < data1->nz; k++) {
     for(int i = 0; i < data1->nx; i++) {
-      buffer[(k * data1->nx) + i] = GET(data1, i, j, k);
+      buffer[0][(k * data1->nx) + i] = GET(data1, i, j, k);
     }
   }
 
   for (int k = 0; k < data2->nz; k++) {
     for(int i = 0; i < data2->nx; i++) {
-      buffer[(data1->nx * data1->nz) + (k * data2->nx) +  i] = GET(data2, i, j, k);
+      buffer[1][(k * data2->nx) +  i] = GET(data2, i, j, k);
     }
   }
 }
@@ -197,13 +197,13 @@ void get_col(double *buffer, struct data *data1, struct data *data2, int i)
 {
   for(int k = 0; k < data1->nz; k++) {
     for(int j = 0; j < data1->ny; j++) {
-    buffer[(k * data1->ny) + j] = GET(data1, i, j, k);
+      buffer[0][(k * data1->ny) + j] = GET(data1, i, j, k);
     }
   }
 
   for(int k = 0; k < data2->nz; k++) {
     for(int j = 0; j < data2->ny; j++) {
-      buffer[(data1->ny * data1->nz) + (k * data2->ny) + j] = GET(data2, i, j, k);
+      buffer[1][(k * data2->ny) + j] = GET(data2, i, j, k);
     }
   }
 }
@@ -212,13 +212,13 @@ void get_depth(double *buffer, struct data *data1, struct data *data2, int k)
 {
   for(int j = 0; j < data1->ny; j++) {
     for(int i = 0; i < data1->nx; i++) {
-      buffer[(j * data1->nx) + i] = GET(data1, i, j, k);
+      buffer[0][(j * data1->nx) + i] = GET(data1, i, j, k);
     }
   }
 
   for(int j = 0; j < data2->ny; j++) {
     for(int i = 0; i < data2->nx; i++) {
-      buffer[(data1->nx * data1->ny) + (j * data2->nx) + i] = GET(data2, i, j, k);
+      buffer[1][(j * data2->nx) + i] = GET(data2, i, j, k);
     }
   }
 }
@@ -333,12 +333,29 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  double *row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
-  double *col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
-  double *depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
-  double *recv_row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
-  double *recv_col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
-  double *recv_depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
+  double *row_buffer[2];
+  row_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
+  row_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
+
+  double *col_buffer[2];
+  col_buffer[0] = (double *)malloc(subdom_ny * sizeof(double));
+  col_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
+
+  double *depth_buffer[2];
+  depth_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
+  depth_buffer[1] = (double *)malloc(subdom_ny * sizeof(double));
+
+  double *recv_row_buffer[2];
+  recv_row_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
+  recv_row_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
+
+  double *recv_col_buffer[2];
+  recv_col_buffer[0] = (double *)malloc(subdom_ny * sizeof(double));
+  recv_col_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
+
+  double *recv_depth_buffer[2];
+  recv_depth_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
+  recv_depth_buffer[1] = (double *)malloc(subdom_ny * sizeof(double));
 
   double start = GET_TIME();
 
@@ -517,8 +534,8 @@ int main(int argc, char **argv)
     MPI_Isend(col_buffer, 2 * ((subdom_nz - end_z) * (subdom_ny - end_y)), MPI_DOUBLE, right_rank, 0, MPI_COMM_WORLD, &col_requests[0]);
     MPI_Irecv(recv_col_buffer, 2 * ((subdom_nz - end_z) * (subdom_ny - end_y)), MPI_DOUBLE, left_rank, 0, MPI_COMM_WORLD, &col_requests[1]);
 
-    MPI_Isend(depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_z)), MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
-    MPI_Irecv(recv_depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_z)), MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
+    MPI_Isend(depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_y)), MPI_DOUBLE, up_rank, 0, MPI_COMM_WORLD, &depth_requests[0]);
+    MPI_Irecv(recv_depth_buffer, 2 * ((subdom_nx - end_x)* (subdom_ny - end_y)), MPI_DOUBLE, down_rank, 0, MPI_COMM_WORLD, &depth_requests[1]);
 
     // update ex, ey and ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps), cez = dt / (dz * eps);

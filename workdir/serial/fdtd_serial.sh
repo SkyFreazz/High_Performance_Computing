@@ -1,5 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name="fdtd serial"
+#SBATCH --exclusive
 #SBATCH --ntasks=8
 #SBATCH --cpus-per-task=1
 #SBATCH --time=60:00

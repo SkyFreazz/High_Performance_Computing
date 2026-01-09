@@ -182,13 +182,13 @@ void get_row(double *buffer, struct data *data1, struct data *data2, int j)
 {
   for (int k = 0; k < data1->nz; k++) {
     for(int i = 0; i < data1->nx; i++) {
-      buffer[0][(k * data1->nx) + i] = GET(data1, i, j, k);
+      buffer[(k * data1->nx) + i] = GET(data1, i, j, k);
     }
   }
 
   for (int k = 0; k < data2->nz; k++) {
     for(int i = 0; i < data2->nx; i++) {
-      buffer[1][(k * data2->nx) +  i] = GET(data2, i, j, k);
+      buffer[(data1->nx * data1->nz) + (k * data2->nx) +  i] = GET(data2, i, j, k);
     }
   }
 }
@@ -197,13 +197,13 @@ void get_col(double *buffer, struct data *data1, struct data *data2, int i)
 {
   for(int k = 0; k < data1->nz; k++) {
     for(int j = 0; j < data1->ny; j++) {
-      buffer[0][(k * data1->ny) + j] = GET(data1, i, j, k);
+      buffer[(k * data1->ny) + j] = GET(data1, i, j, k);
     }
   }
 
   for(int k = 0; k < data2->nz; k++) {
     for(int j = 0; j < data2->ny; j++) {
-      buffer[1][(k * data2->ny) + j] = GET(data2, i, j, k);
+      buffer[(data1->ny * data1->nz) + (k * data2->ny) + j] = GET(data2, i, j, k);
     }
   }
 }
@@ -212,13 +212,13 @@ void get_depth(double *buffer, struct data *data1, struct data *data2, int k)
 {
   for(int j = 0; j < data1->ny; j++) {
     for(int i = 0; i < data1->nx; i++) {
-      buffer[0][(j * data1->nx) + i] = GET(data1, i, j, k);
+      buffer[(j * data1->nx) + i] = GET(data1, i, j, k);
     }
   }
 
   for(int j = 0; j < data2->ny; j++) {
     for(int i = 0; i < data2->nx; i++) {
-      buffer[1][(j * data2->nx) + i] = GET(data2, i, j, k);
+      buffer[(data1->nx * data1->ny) + (j * data2->nx) + i] = GET(data2, i, j, k);
     }
   }
 }
@@ -333,29 +333,12 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  double *row_buffer[2];
-  row_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
-  row_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
-
-  double *col_buffer[2];
-  col_buffer[0] = (double *)malloc(subdom_ny * sizeof(double));
-  col_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
-
-  double *depth_buffer[2];
-  depth_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
-  depth_buffer[1] = (double *)malloc(subdom_ny * sizeof(double));
-
-  double *recv_row_buffer[2];
-  recv_row_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
-  recv_row_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
-
-  double *recv_col_buffer[2];
-  recv_col_buffer[0] = (double *)malloc(subdom_ny * sizeof(double));
-  recv_col_buffer[1] = (double *)malloc(subdom_nz * sizeof(double));
-
-  double *recv_depth_buffer[2];
-  recv_depth_buffer[0] = (double *)malloc(subdom_nx * sizeof(double));
-  recv_depth_buffer[1] = (double *)malloc(subdom_ny * sizeof(double));
+  double *row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
+  double *col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
+  double *depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
+  double *recv_row_buffer = (double *)malloc(2 * subdom_nx * subdom_nz * sizeof(double));
+  double *recv_col_buffer = (double *)malloc(2 * subdom_ny * subdom_nz * sizeof(double));
+  double *recv_depth_buffer = (double *)malloc(2 * subdom_nx * subdom_ny * sizeof(double));
 
   double start = GET_TIME();
 
@@ -424,9 +407,15 @@ int main(int argc, char **argv)
       }
     }
 
+    printf("Rank %d is waiting for E messages...\n", rank);
+    fflush(stdout);
+
     MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
+
+    printf("Rank %d received all E messages.\n", rank);
+    fflush(stdout);
 
     if (end_y == 0) {
       for(int k = 0; k < subdom_nz - 2; k++) {
@@ -573,9 +562,15 @@ int main(int argc, char **argv)
       }
     }
 
+    printf("Rank %d is waiting for H messages...\n", rank);
+    fflush(stdout);
+
     MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
+
+    printf("Rank %d received all H messages.\n", rank);
+    fflush(stdout);
 
     if (start_y == 0) {
       for(int k = 1; k < subdom_nz - end_z; k++) {

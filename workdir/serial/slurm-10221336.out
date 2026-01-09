@@ -1,0 +1,45 @@
+Weak Scaling Experiment (OpenMP)
+--------------------------------
+Base Problem Size: 2500 x 2500
+[19:36:41] Binding=close, Threads=1, Grid=2500x2500
+[08-01-2026 19:36:50] Done in 8.329259 secs
+
+[19:36:50] Binding=close, Threads=2, Grid=3536x3536
+[08-01-2026 19:37:04] Done in 14.003419 secs
+
+[19:37:04] Binding=close, Threads=4, Grid=5000x5000
+[08-01-2026 19:37:33] Done in 28.985303 secs
+
+[19:37:33] Binding=close, Threads=8, Grid=7071x7071
+[08-01-2026 19:38:32] Done in 59.008528 secs
+
+[19:38:32] Binding=close, Threads=16, Grid=10000x10000
+[08-01-2026 19:40:17] Done in 104.679815 secs
+
+[19:40:17] Binding=close, Threads=32, Grid=14142x14142
+[08-01-2026 19:43:50] Done in 213.391053 secs
+
+[19:43:50] Binding=close, Threads=64, Grid=20000x20000
+[08-01-2026 19:52:18] Done in 507.723129 secs
+
+[19:52:18] Binding=spread, Threads=1, Grid=2500x2500
+[08-01-2026 19:52:26] Done in 8.328897 secs
+
+[19:52:26] Binding=spread, Threads=2, Grid=3536x3536
+[08-01-2026 19:52:41] Done in 14.696642 secs
+
+[19:52:41] Binding=spread, Threads=4, Grid=5000x5000
+[08-01-2026 19:53:10] Done in 28.910284 secs
+
+[19:53:10] Binding=spread, Threads=8, Grid=7071x7071
+[08-01-2026 19:54:07] Done in 56.944796 secs
+
+[19:54:07] Binding=spread, Threads=16, Grid=10000x10000
+[08-01-2026 19:56:41] Done in 153.793105 secs
+
+[19:56:41] Binding=spread, Threads=32, Grid=14142x14142
+[08-01-2026 20:01:14] Done in 272.872598 secs
+
+[20:01:14] Binding=spread, Threads=64, Grid=20000x20000
+[08-01-2026 20:09:44] Done in 510.239567 secs
+

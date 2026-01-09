@@ -1,0 +1,19 @@
+Rank 3 is sending Row E to rank 1
+Rank 3 is receiving Row E from rank -2
+Rank 6 is sending Row E to rank 4
+Rank 6 is receiving Row E from rank -2
+Rank 5 is sending Row E to rank 3
+Rank 5 is receiving Row E from rank -2
+Rank 2 is sending Row E to rank 0
+Rank 2 is receiving Row E from rank -2
+Rank 4 is sending Row E to rank 2
+Rank 4 is receiving Row E from rank -2
+Rank 0 is sending Row E to rank -2
+Rank 0 is receiving Row E from rank 2
+Rank 1 is sending Row E to rank -2
+Rank 1 is receiving Row E from rank 3
+Rank 7 is sending Row E to rank 5
+Rank 7 is receiving Row E from rank -2
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 10225012 ON nic5-w073 CANCELLED AT 2026-01-09T16:26:51 ***
+slurmstepd: error: *** STEP 10225012.0 ON nic5-w073 CANCELLED AT 2026-01-09T16:26:51 ***

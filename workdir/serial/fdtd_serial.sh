@@ -5,7 +5,8 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --time=60:00
 #SBATCH --output=fdtd_serial_%j.out
-#SBATCH --mem=8G
+#SBATCH --mem=0G
+#SBATCH --partition=hmem
 
 # define some variables
 PROJECT_DIR="${HOME}/hpc"

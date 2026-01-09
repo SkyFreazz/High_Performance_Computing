@@ -281,29 +281,23 @@ int main(int argc, char **argv)
   int end_y = 0;
   int end_z = 0;
 
-  if(rank < px) { // First row of processes
-    start_y = 1;
-  }
+  /* Compute 3D process coordinates (ix,iy,iz) for this rank
+     assuming rank = ix + px*iy + px*py*iz with x fastest. */
+  int ix = rank % px;
+  int iy = (rank / px) % py;
+  int iz = rank / (px * py);
 
-  if(rank % px == 0) { // First column of processes
-    start_x = 1;
-  }
+  /* start_* == 1 means this process is on the low boundary (no neighbor
+     in the negative direction). end_* == 1 means on the high boundary
+     (no neighbor in the positive direction). */
+  start_x = (ix == 0) ? 1 : 0;
+  end_x   = (ix == px - 1) ? 1 : 0;
 
-  if (rank < px * py) { // First layer of processes
-    start_z = 1;
-  }
+  start_y = (iy == 0) ? 1 : 0;
+  end_y   = (iy == py - 1) ? 1 : 0;
 
-  if(rank % px == px - 1) { // Last column of processes
-    end_x = 1;
-  }
-
-  if(rank >= px * (py - 1)) { // Last row of processes
-    end_y = 1;
-  }
-
-  if(rank >= px * py * (pz - 1)) { // Last layer of processes
-    end_z = 1;
-  }
+  start_z = (iz == 0) ? 1 : 0;
+  end_z   = (iz == pz - 1) ? 1 : 0;
 
   const int left_rank  = start_x == 0 ? rank - 1 : MPI_PROC_NULL;
   const int right_rank = end_x == 0 ? rank + 1 : MPI_PROC_NULL;
@@ -358,6 +352,10 @@ int main(int argc, char **argv)
     get_col(col_buffer, &ey, &ez, 0);   // Get the first column to send to the left neighbor
     get_depth(depth_buffer, &ex, &ey, 0); // Get the first depth to send to the back neighbor
 
+    // printf("Rank %d is sending Row E to rank %d\n", rank, back_rank);
+    // printf("Rank %d is receiving Row E from rank %d\n", rank, front_rank);
+    // fflush(stdout);
+
     MPI_Isend(row_buffer, 2 * subdom_nx * subdom_nz, MPI_DOUBLE, back_rank, 0, MPI_COMM_WORLD, &row_requests[0]);
     MPI_Irecv(recv_row_buffer, 2 * subdom_nx * subdom_nz, MPI_DOUBLE, front_rank, 0, MPI_COMM_WORLD, &row_requests[1]);
 
@@ -407,15 +405,23 @@ int main(int argc, char **argv)
       }
     }
 
-    printf("Rank %d is waiting for E messages...\n", rank);
-    fflush(stdout);
+    // printf("Rank %d is waiting for Row messages...\n", rank);
+    // fflush(stdout);
 
     MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
+
+    // printf("Rank %d is waiting for Col messages...\n", rank);
+    // fflush(stdout);
+
     MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
+
+    // printf("Rank %d is waiting for Depth messages...\n", rank);
+    // fflush(stdout);
+
     MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
 
-    printf("Rank %d received all E messages.\n", rank);
-    fflush(stdout);
+    // printf("Rank %d received all E messages.\n", rank);
+    // fflush(stdout);
 
     if (end_y == 0) {
       for(int k = 0; k < subdom_nz - 2; k++) {
@@ -562,15 +568,9 @@ int main(int argc, char **argv)
       }
     }
 
-    printf("Rank %d is waiting for H messages...\n", rank);
-    fflush(stdout);
-
     MPI_Waitall(2, row_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, col_requests, MPI_STATUSES_IGNORE);
     MPI_Waitall(2, depth_requests, MPI_STATUSES_IGNORE);
-
-    printf("Rank %d received all H messages.\n", rank);
-    fflush(stdout);
 
     if (start_y == 0) {
       for(int k = 1; k < subdom_nz - end_z; k++) {

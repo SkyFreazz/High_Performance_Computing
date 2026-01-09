@@ -1,0 +1,24 @@
+Rank 1: coords=(1,0,0), start=(0,1,1), end=(1,0,0)
+Rank 2: coords=(0,1,0), start=(1,0,1), end=(0,1,0)
+Rank 0: coords=(0,0,0), start=(1,1,1), end=(0,0,0)
+Rank 4: coords=(0,0,1), start=(1,1,0), end=(0,0,1)
+Rank 6: coords=(0,1,1), start=(1,0,0), end=(0,1,1)
+Rank 7: coords=(1,1,1), start=(0,0,0), end=(1,1,1)
+Rank 5: coords=(1,0,1), start=(0,1,0), end=(1,0,1)
+Rank 3: coords=(1,1,0), start=(0,0,1), end=(1,1,0)
+
+Done: 0.304319 seconds (4.10753 MUpdates/s)
+
+Done: 0.246465 seconds (5.07171 MUpdates/s)
+
+Done: 0.167339 seconds (7.46987 MUpdates/s)
+
+Done: 0.372635 seconds (3.35449 MUpdates/s)
+
+Done: 0.178392 seconds (7.00704 MUpdates/s)
+
+Done: 0.207224 seconds (6.03212 MUpdates/s)
+
+Done: 0.370458 seconds (3.3742 MUpdates/s)
+
+Done: 0.212522 seconds (5.88174 MUpdates/s)

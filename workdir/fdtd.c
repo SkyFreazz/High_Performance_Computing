@@ -157,19 +157,23 @@ int main(int argc, char **argv)
 
   int problem_id = atoi(argv[1]);
   bool manual_size = (argc >= 4);
+  double frac_dt = 0.5;
+  if (argc >= 5) {
+    frac_dt = atof(argv[4]);
+  }
 
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = (3.e8 / 2.4e9) / 20.; // wavelength / 20
     nx = ny = 500;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
+    dt = frac_dt / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
     nx = ny = 5000;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
+    dt = frac_dt / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
     break;
@@ -196,6 +200,8 @@ int main(int argc, char **argv)
     return 1;
   }
 
+  double m = 0.0;
+
   double start = GET_TIME();
 
   for(int n = 0; n < nt; n++) {
@@ -209,35 +215,41 @@ int main(int argc, char **argv)
     // update hx and hy
     double chy = dt / (dy * mu);
 
-    #pragma omp parallel for
     for(int j = 0; j < ny - 1; j++) {
       for(int i = 0; i < nx; i++) {
         double hx_ij =
           GET(&hx, i, j) - chy * (GET(&ez, i, j + 1) - GET(&ez, i, j));
         SET(&hx, i, j, hx_ij);
+        if (abs(hx_ij) > m) {
+          m = hx_ij;
+        }
       }
     }
     double chx = dt / (dx * mu);
 
-    #pragma omp parallel for
     for(int j = 0; j < ny; j++) {
       for(int i = 0; i < nx - 1; i++) {
         double hy_ij =
           GET(&hy, i, j) + chx * (GET(&ez, i + 1, j) - GET(&ez, i, j));
         SET(&hy, i, j, hy_ij);
+        if (abs(hy_ij) > m) {
+          m = hy_ij;
+        }
       }
     }
 
     // update ez
     double cex = dt / (dx * eps), cey = dt / (dy * eps);
 
-    #pragma omp parallel for
     for(int j = 1; j < ny - 1; j++) {
       for(int i = 1; i < nx - 1; i++) {
         double ez_ij = GET(&ez, i, j) +
                        cex * (GET(&hy, i, j) - GET(&hy, i - 1, j)) -
                        cey * (GET(&hx, i, j) - GET(&hx, i, j - 1));
         SET(&ez, i, j, ez_ij);
+        if (abs(ez_ij) > m) {
+          m = ez_ij;
+        }
       }
     }
 
@@ -270,6 +282,7 @@ int main(int argc, char **argv)
   double time = GET_TIME() - start;
   printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
          1.e-6 * (double)nx * (double)ny * (double)nt / time);
+  printf("Max field amplitude: %g\n", m);
 
   free_data(&ez);
   free_data(&hx);

@@ -163,14 +163,14 @@ int main(int argc, char **argv)
   case 1: // small size problem
     dx = dy = dz = (3.e8 / 2.4e9) / 20.; // wavelength / 20
     nx = ny = nz = 50;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
+    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) 1. / (dz * dz))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = dz = (3.e8 / 2.4e9) / 40.; // wavelength / 40
     nx = ny = nz = 5000;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
+    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) 1. / (dz * dz))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
     break;

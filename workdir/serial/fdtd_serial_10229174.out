@@ -1,0 +1,57 @@
+INFO: You are running LIKWID in a cpuset with 1 CPUs. Taking given IDs as logical ID in cpuset
+--------------------------------------------------------------------------------
+CPU name:	AMD EPYC 7542 32-Core Processor                
+CPU type:	AMD K17 (Zen2) architecture
+CPU clock:	2.90 GHz
+--------------------------------------------------------------------------------
+Solving problem 2:
+ - space 6.25m x 6.25m (dx=0.003125, dy=0.003125; nx=2000, ny=2000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+Solving problem 2:
+ - space 6.25m x 6.25m (dx=0.003125, dy=0.003125; nx=2000, ny=2000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+Solving problem 2:
+ - space 6.25m x 6.25m (dx=0.003125, dy=0.003125; nx=2000, ny=2000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+Solving problem 2:
+ - space 6.25m x 6.25m (dx=0.003125, dy=0.003125; nx=2000, ny=2000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+Solving problem 2:
+ - space 6.25m x 6.25m (dx=0.003125, dy=0.003125; nx=2000, ny=2000)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+
+Done: 35.695 seconds (56.0303 MUpdates/s)
+--------------------------------------------------------------------------------
+Region cache, Group 1: CACHE
++-------------------+-------------+
+|    Region Info    | HWThread 20 |
++-------------------+-------------+
+| RDTSC Runtime [s] |   38.571100 |
+|     call count    |           1 |
++-------------------+-------------+
+
++------------------------+---------+--------------+
+|          Event         | Counter |  HWThread 20 |
++------------------------+---------+--------------+
+|    ACTUAL_CPU_CLOCK    |  FIXC1  | 105718500000 |
+|      MAX_CPU_CLOCK     |  FIXC2  | 105791200000 |
+|  RETIRED_INSTRUCTIONS  |   PMC0  | 351637300000 |
+|   CPU_CLOCKS_UNHALTED  |   PMC1  |  97063570000 |
+|   DATA_CACHE_ACCESSES  |   PMC2  | 178115500000 |
+| DATA_CACHE_REFILLS_ALL |   PMC3  |     11365970 |
++------------------------+---------+--------------+
+
++-------------------------+--------------+
+|          Metric         |  HWThread 20 |
++-------------------------+--------------+
+|   Runtime (RDTSC) [s]   |      38.5711 |
+|   Runtime unhalted [s]  |      36.4544 |
+|       Clock [MHz]       |    2898.0302 |
+|           CPI           |       0.2760 |
+|   data cache requests   | 178115500000 |
+| data cache request rate |       0.5065 |
+|    data cache misses    |     11365970 |
+|   data cache miss rate  | 3.232299e-05 |
+|  data cache miss ratio  |       0.0001 |
++-------------------------+--------------+
+

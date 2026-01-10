@@ -1,0 +1,40 @@
+INFO: You are running LIKWID in a cpuset with 1 CPUs. Taking given IDs as logical ID in cpuset
+--------------------------------------------------------------------------------
+CPU name:	AMD EPYC 7542 32-Core Processor                
+CPU type:	AMD K17 (Zen2) architecture
+CPU clock:	2.90 GHz
+--------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
+Region cache, Group 1: CACHE
++-------------------+-------------+
+|    Region Info    | HWThread 22 |
++-------------------+-------------+
+| RDTSC Runtime [s] |   72.244710 |
+|     call count    |           1 |
++-------------------+-------------+
+
++------------------------+---------+--------------+
+|          Event         | Counter |  HWThread 22 |
++------------------------+---------+--------------+
+|    ACTUAL_CPU_CLOCK    |  FIXC1  | 204226600000 |
+|      MAX_CPU_CLOCK     |  FIXC2  | 204396600000 |
+|  RETIRED_INSTRUCTIONS  |   PMC0  | 351635000000 |
+|   CPU_CLOCKS_UNHALTED  |   PMC1  | 194361300000 |
+|   DATA_CACHE_ACCESSES  |   PMC2  | 179009100000 |
+| DATA_CACHE_REFILLS_ALL |   PMC3  |  14440070000 |
++------------------------+---------+--------------+
+
++-------------------------+--------------+
+|          Metric         |  HWThread 22 |
++-------------------------+--------------+
+|   Runtime (RDTSC) [s]   |      72.2447 |
+|   Runtime unhalted [s]  |      70.4222 |
+|       Clock [MHz]       |    2897.6199 |
+|           CPI           |       0.5527 |
+|   data cache requests   | 179009100000 |
+| data cache request rate |       0.5091 |
+|    data cache misses    |  14440070000 |
+|   data cache miss rate  |       0.0411 |
+|  data cache miss ratio  |       0.0807 |
++-------------------------+--------------+
+

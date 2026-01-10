@@ -5,6 +5,16 @@
 #include <string.h>
 #include <time.h>
 
+#ifdef LIKWID_PERFMON
+#include <likwid-marker.h>
+#else
+#define LIKWID_MARKER_INIT
+#define LIKWID_MARKER_REGISTER(region_tag)
+#define LIKWID_MARKER_START(region_tag)
+#define LIKWID_MARKER_STOP(region_tag)
+#define LIKWID_MARKER_CLOSE
+#endif
+
 #if defined(_OPENMP)
 #include <omp.h>
 #define GET_TIME() (omp_get_wtime()) // wall time
@@ -165,7 +175,7 @@ int main(int argc, char **argv)
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = 5000;
+    nx = ny = 2000;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
@@ -175,10 +185,10 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  printf("Solving problem %d:\n", problem_id);
-  printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
-         dx * nx, dy * ny, dx, dy, nx, ny);
-  printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
+  // printf("Solving problem %d:\n", problem_id);
+  // printf(" - space %gm x %gm (dx=%g, dy=%g; nx=%d, ny=%d)\n",
+  //        dx * nx, dy * ny, dx, dy, nx, ny);
+  // printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ez, hx, hy;
   if(init_data(&ez, "ez", nx, ny, dx, dy, 0.) ||
@@ -189,14 +199,16 @@ int main(int argc, char **argv)
   }
 
   double start = GET_TIME();
-
+  LIKWID_MARKER_INIT;
+  LIKWID_MARKER_REGISTER("cache");
+  LIKWID_MARKER_START("cache");
   for(int n = 0; n < nt; n++) {
-    if(n && (n % (nt / 10)) == 0) {
-      double time_sofar = GET_TIME() - start;
-      double eta = (nt - n) * time_sofar / n;
-      printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
-      fflush(stdout);
-    }
+    // if(n && (n % (nt / 10)) == 0) {
+    //   double time_sofar = GET_TIME() - start;
+    //   double eta = (nt - n) * time_sofar / n;
+    //   printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
+    //   fflush(stdout);
+    // }
 
     // update hx and hy
     double chy = dt / (dy * mu);
@@ -247,20 +259,21 @@ int main(int argc, char **argv)
       // write_data_vtk(&hy, n, 0);
     }
   }
+  LIKWID_MARKER_STOP("cache");
 
   // write VTK manifest, linking to individual step data files
   write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
 
-  double time = GET_TIME() - start;
-  printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
-         1.e-6 * (double)nx * (double)ny * (double)nt / time);
+  // double time = GET_TIME() - start;
+  // printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
+  //        1.e-6 * (double)nx * (double)ny * (double)nt / time);
 
   free_data(&ez);
   free_data(&hx);
   free_data(&hy);
-
+  LIKWID_MARKER_CLOSE;
   return 0;
 }
 

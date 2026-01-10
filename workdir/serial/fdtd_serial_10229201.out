@@ -1,0 +1,9 @@
+INFO: You are running LIKWID in a cpuset with 1 CPUs. Taking given IDs as logical ID in cpuset
+--------------------------------------------------------------------------------
+CPU name:	AMD EPYC 7542 32-Core Processor                
+CPU type:	AMD K17 (Zen2) architecture
+CPU clock:	2.90 GHz
+--------------------------------------------------------------------------------
+free(): invalid pointer
+--------------------------------------------------------------------------------
+Marker API result file does not exist. This may happen if the application has not called LIKWID_MARKER_CLOSE.

@@ -36,6 +36,8 @@ int init_data(struct data *data, const char *name, int nx, int ny, int nz, doubl
     printf("Error: Could not allocate data\n");
     return 1;
   }
+
+  #pragma omp parallel for
   for(int i = 0; i < nx * ny * nz; i++) data->values[i] = val;
   return 0;
 }

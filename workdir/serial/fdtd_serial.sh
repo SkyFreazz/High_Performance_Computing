@@ -1,6 +1,8 @@
 #!/bin/bash
 #SBATCH --job-name="fdtd serial"
 #SBATCH --ntasks=1
+#SBATCH --exclusive
+#SBATCH --partition=hmem
 #SBATCH --cpus-per-task=4
 #SBATCH --time=60:00
 #SBATCH --output=fdtd_serial_%j.out

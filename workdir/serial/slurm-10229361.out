@@ -1,0 +1,53 @@
+Job info
+--------
+
+    Job ID: 10229361
+ Node list: nic5-w072
+Start time: 10-01-2026 19:26:06
+
+Scaling experiment
+------------------
+
+[10-01-2026 19:26:06] Running with binding=close, numthreads=1, workdir=strong_openmp_close_1
+[10-01-2026 19:26:39] Done in 33.613598 secs
+
+[10-01-2026 19:26:39] Running with binding=close, numthreads=2, workdir=strong_openmp_close_2
+[10-01-2026 19:27:07] Done in 27.989363 secs
+
+[10-01-2026 19:27:07] Running with binding=close, numthreads=4, workdir=strong_openmp_close_4
+[10-01-2026 19:27:36] Done in 28.813567 secs
+
+[10-01-2026 19:27:36] Running with binding=close, numthreads=8, workdir=strong_openmp_close_8
+[10-01-2026 19:28:06] Done in 29.510911 secs
+
+[10-01-2026 19:28:06] Running with binding=close, numthreads=16, workdir=strong_openmp_close_16
+[10-01-2026 19:28:20] Done in 14.862668 secs
+
+[10-01-2026 19:28:20] Running with binding=close, numthreads=32, workdir=strong_openmp_close_32
+[10-01-2026 19:28:28] Done in 7.481933 secs
+
+[10-01-2026 19:28:28] Running with binding=close, numthreads=64, workdir=strong_openmp_close_64
+[10-01-2026 19:28:32] Done in 3.801415 secs
+
+[10-01-2026 19:28:32] Running with binding=spread, numthreads=1, workdir=strong_openmp_spread_1
+[10-01-2026 19:29:05] Done in 33.541339 secs
+
+[10-01-2026 19:29:05] Running with binding=spread, numthreads=2, workdir=strong_openmp_spread_2
+[10-01-2026 19:29:22] Done in 16.909648 secs
+
+[10-01-2026 19:29:22] Running with binding=spread, numthreads=4, workdir=strong_openmp_spread_4
+[10-01-2026 19:29:31] Done in 8.436617 secs
+
+[10-01-2026 19:29:31] Running with binding=spread, numthreads=8, workdir=strong_openmp_spread_8
+[10-01-2026 19:29:35] Done in 4.332108 secs
+
+[10-01-2026 19:29:35] Running with binding=spread, numthreads=16, workdir=strong_openmp_spread_16
+[10-01-2026 19:29:39] Done in 3.592501 secs
+
+[10-01-2026 19:29:39] Running with binding=spread, numthreads=32, workdir=strong_openmp_spread_32
+[10-01-2026 19:29:42] Done in 3.692105 secs
+
+[10-01-2026 19:29:42] Running with binding=spread, numthreads=64, workdir=strong_openmp_spread_64
+[10-01-2026 19:29:46] Done in 3.704903 secs
+
+End time: 10-01-2026 19:29:46

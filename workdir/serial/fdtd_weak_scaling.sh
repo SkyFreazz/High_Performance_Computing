@@ -19,8 +19,8 @@ SLURM_SUBMIT_DIR="${PROJECT_DIR}/workdir/vtk"
 executable="${EXEC_DIR}/fdtd"
 problem_id=2
 
-BASE_NX=2500
-BASE_NY=2500
+BASE_NX=5000
+BASE_NY=5000
 
 echo "Weak Scaling Experiment (OpenMP)"
 echo "--------------------------------"

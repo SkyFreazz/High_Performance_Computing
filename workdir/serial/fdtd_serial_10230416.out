@@ -1,0 +1,6 @@
+/var/spool/slurmd/job10230416/slurm_script: line 17: cd: /home/ulg/info0939/asandele/hpc/workdir/vtk: No such file or directory
+slurmstepd: error: Detected 1 oom-kill event(s) in StepId=10230416.0. Some of your processes may have been killed by the cgroup out-of-memory handler.
+srun: error: nic5-w071: task 5: Out Of Memory
+slurmstepd: error:  mpi/pmix_v3: _errhandler: nic5-w071 [0]: pmixp_client_v2.c:212: Error handler invoked: status = -25, source = [slurm.pmix.10230416.0:5]
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** STEP 10230416.0 ON nic5-w071 CANCELLED AT 2026-01-11T01:22:33 ***

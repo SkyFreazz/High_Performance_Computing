@@ -1,0 +1,53 @@
+Job info
+--------
+
+    Job ID: 10230427
+ Node list: nic5-w071
+Start time: 11-01-2026 01:23:06
+
+Scaling experiment
+------------------
+
+[11-01-2026 01:23:06] Running with binding=close, numranks=1, workdir=strong_mpi_close_1nodes_1
+[11-01-2026 01:24:33] Done in 86.486208 secs
+
+[11-01-2026 01:24:33] Running with binding=close, numranks=2, workdir=strong_mpi_close_1nodes_2
+[11-01-2026 01:25:48] Done in 75.420478 secs
+
+[11-01-2026 01:25:48] Running with binding=close, numranks=4, workdir=strong_mpi_close_1nodes_4
+[11-01-2026 01:27:07] Done in 78.602808 secs
+
+[11-01-2026 01:27:07] Running with binding=close, numranks=8, workdir=strong_mpi_close_1nodes_8
+[11-01-2026 01:28:28] Done in 81.841776 secs
+
+[11-01-2026 01:28:28] Running with binding=close, numranks=16, workdir=strong_mpi_close_1nodes_16
+[11-01-2026 01:29:11] Done in 42.195170 secs
+
+[11-01-2026 01:29:11] Running with binding=close, numranks=32, workdir=strong_mpi_close_1nodes_32
+[11-01-2026 01:29:33] Done in 22.750822 secs
+
+[11-01-2026 01:29:33] Running with binding=close, numranks=64, workdir=strong_mpi_close_1nodes_64
+[11-01-2026 01:29:47] Done in 13.901401 secs
+
+[11-01-2026 01:29:47] Running with binding=spread, numranks=1, workdir=strong_mpi_spread_1nodes_1
+[11-01-2026 01:31:14] Done in 86.493162 secs
+
+[11-01-2026 01:31:14] Running with binding=spread, numranks=2, workdir=strong_mpi_spread_1nodes_2
+[11-01-2026 01:31:59] Done in 44.980889 secs
+
+[11-01-2026 01:31:59] Running with binding=spread, numranks=4, workdir=strong_mpi_spread_1nodes_4
+[11-01-2026 01:32:23] Done in 23.591775 secs
+
+[11-01-2026 01:32:23] Running with binding=spread, numranks=8, workdir=strong_mpi_spread_1nodes_8
+[11-01-2026 01:32:36] Done in 13.952742 secs
+
+[11-01-2026 01:32:37] Running with binding=spread, numranks=16, workdir=strong_mpi_spread_1nodes_16
+[11-01-2026 01:32:48] Done in 11.670559 secs
+
+[11-01-2026 01:32:48] Running with binding=spread, numranks=32, workdir=strong_mpi_spread_1nodes_32
+[11-01-2026 01:33:01] Done in 12.330249 secs
+
+[11-01-2026 01:33:01] Running with binding=spread, numranks=64, workdir=strong_mpi_spread_1nodes_64
+[11-01-2026 01:33:14] Done in 13.591297 secs
+
+End time: 11-01-2026 01:33:14

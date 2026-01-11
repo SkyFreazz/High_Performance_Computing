@@ -226,10 +226,10 @@ void get_depth(double *buffer, struct data *data1, struct data *data2, int k)
 int main(int argc, char **argv)
 {
   MPI_Init(&argc, &argv);
-  if(argc != 2) {
-    printf("Usage: %s problem_id\n", argv[0]);
-    return 1;
-  }
+  //if(argc != 2) {
+  //  printf("Usage: %s problem_id\n", argv[0]);
+  //  return 1;
+  //}
 
   int num_ranks;
   MPI_Comm_size(MPI_COMM_WORLD, &num_ranks);
@@ -244,18 +244,20 @@ int main(int argc, char **argv)
   double mu = 1.2566370614359173e-06;
 
   int problem_id = atoi(argv[1]);
+  bool manual_size = (argc >= 5);
+
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = dz = (3.e8 / 2.4e9) / 20.; // wavelength / 20
     nx = ny = nz = 50;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) 1. / (dz * dz))); // cfl / 2
+    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) + 1. / (dz * dz))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // save 1 step out of 5
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = dz = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = nz = 5000;
-    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) 1. / (dz * dz))); // cfl / 2
+    nx = ny = nz = 300;
+    dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) + 1. / (dz * dz))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results
     break;
@@ -263,6 +265,13 @@ int main(int argc, char **argv)
     printf("Error: unknown problem id %d\n", problem_id);
     return 1;
   }
+
+  if (manual_size) {
+    nx = atoi(argv[2]);
+    ny = atoi(argv[3]);
+    nz = atoi(argv[4]);
+  }
+
 
   int* partitions = malloc(3 * sizeof(int));
   partition_domain_3d(partitions, nx, ny, nz, num_ranks);
@@ -702,24 +711,26 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ex, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
-      write_data_vtk(&ey, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
-      write_data_vtk(&ez, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
+      // write_data_vtk(&ex, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
+      // write_data_vtk(&ey, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
+      // write_data_vtk(&ez, nx, ny, nz, origin_x, origin_y, origin_z, n, rank);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
   }
 
   // write VTK manifest, linking to individual step data files
-  write_manifest_vtk("ex", dt, nt, sampling_rate, num_ranks);
-  write_manifest_vtk("ey", dt, nt, sampling_rate, num_ranks);
-  write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
+  // write_manifest_vtk("ex", dt, nt, sampling_rate, num_ranks);
+  // write_manifest_vtk("ey", dt, nt, sampling_rate, num_ranks);
+  // write_manifest_vtk("ez", dt, nt, sampling_rate, num_ranks);
   // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
 
   double time = GET_TIME() - start;
-  printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
+  if (rank == num_ranks - 1) {
+    printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
          1.e-6 * (double)nx * (double)ny * (double)nt / time);
+  }
 
   free_data(&ex);
   free_data(&ey);

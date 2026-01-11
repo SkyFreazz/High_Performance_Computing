@@ -1,0 +1,24 @@
+Weak Scaling Experiment (OpenMP)
+--------------------------------
+Base Problem Size: 150 x 150 x 150
+[22:12:31] Binding=spread, Threads=1, Grid=150x150x150
+[11-01-2026 22:12:42] Done in 10.954619 secs
+
+[22:12:42] Binding=spread, Threads=2, Grid=212x212x212
+[11-01-2026 22:12:58] Done in 15.864824 secs
+
+[22:12:58] Binding=spread, Threads=4, Grid=300x300x300
+[11-01-2026 22:13:20] Done in 22.488197 secs
+
+[22:13:20] Binding=spread, Threads=8, Grid=424x424x424
+[11-01-2026 22:13:52] Done in 31.401302 secs
+
+[22:13:52] Binding=spread, Threads=16, Grid=600x600x600
+[11-01-2026 22:15:08] Done in 75.933247 secs
+
+[22:15:08] Binding=spread, Threads=32, Grid=848x848x848
+[11-01-2026 22:19:29] Done in 260.967753 secs
+
+[22:19:29] Binding=spread, Threads=64, Grid=1200x1200x1200
+[11-01-2026 22:32:04] Done in 755.210967 secs
+

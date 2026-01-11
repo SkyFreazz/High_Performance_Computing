@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+#include <stdbool.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -147,10 +148,10 @@ int write_manifest_vtk(const char *name, double dt, int nt, int sampling_rate,
 
 int main(int argc, char **argv)
 {
-  if(argc != 2) {
-    printf("Usage: %s problem_id\n", argv[0]);
-    return 1;
-  }
+  //if(argc != 2) {
+  //  printf("Usage: %s problem_id\n", argv[0]);
+  //  return 1;
+  //}
 
   double dx = 1., dy = 1., dz = 1., dt = 1.;
   int nx = 1, ny = 1, nz = 1, nt = 1, sampling_rate = 1;
@@ -159,6 +160,8 @@ int main(int argc, char **argv)
   double mu = 1.2566370614359173e-06;
 
   int problem_id = atoi(argv[1]);
+  bool manual_size = (argc >= 5);
+
   switch(problem_id) {
   case 1: // small size problem
     dx = dy = dz = (3.e8 / 2.4e9) / 20.; // wavelength / 20
@@ -178,11 +181,17 @@ int main(int argc, char **argv)
     printf("Error: unknown problem id %d\n", problem_id);
     return 1;
   }
+  
+  if(manual_size) {
+    nx = atoi(argv[2]);
+    ny = atoi(argv[3]);
+    nz = atoi(argv[4]);
+  }
 
-  printf("Solving problem %d:\n", problem_id);
-  printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
-         dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
-  printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
+  //printf("Solving problem %d:\n", problem_id);
+  //printf(" - space %gm x %gm x %gm (dx=%g, dy=%g, dz=%g; nx=%d, ny=%d, nz=%d)\n",
+  //       dx * nx, dy * ny, dz * nz, dx, dy, dz, nx, ny, nz);
+  //printf(" - time %gs (dt=%g, nt=%d)\n", dt * nt, dt, nt);
 
   struct data ex, ey, ez, hx, hy, hz;
   if(init_data(&ex, "ex", nx, ny, nz, dx, dy, dz, 0.) ||
@@ -201,8 +210,8 @@ int main(int argc, char **argv)
     if(n && (n % (nt / 10)) == 0) {
       double time_sofar = GET_TIME() - start;
       double eta = (nt - n) * time_sofar / n;
-      printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
-      fflush(stdout);
+      //printf("Computing time step %d/%d (ETA: %g seconds)     \r", n, nt, eta);
+      //fflush(stdout);
     }
 
     // update hx, hy and hz
@@ -297,24 +306,24 @@ int main(int argc, char **argv)
 
     // output step data in VTK format
     if(sampling_rate && !(n % sampling_rate)) {
-      write_data_vtk(&ex, n, 0);
-      write_data_vtk(&ey, n, 0);
-      write_data_vtk(&ez, n, 0);
+      //write_data_vtk(&ex, n, 0);
+      //write_data_vtk(&ey, n, 0);
+      //write_data_vtk(&ez, n, 0);
       // write_data_vtk(&hx, n, 0);
       // write_data_vtk(&hy, n, 0);
     }
   }
 
   // write VTK manifest, linking to individual step data files
-  write_manifest_vtk("ex", dt, nt, sampling_rate, 1);
-  write_manifest_vtk("ey", dt, nt, sampling_rate, 1);
-  write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
+  //write_manifest_vtk("ex", dt, nt, sampling_rate, 1);
+  //write_manifest_vtk("ey", dt, nt, sampling_rate, 1);
+  //write_manifest_vtk("ez", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hx", dt, nt, sampling_rate, 1);
   // write_manifest_vtk("hy", dt, nt, sampling_rate, 1);
 
   double time = GET_TIME() - start;
   printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
-         1.e-6 * (double)nx * (double)ny * (double)nt / time);
+         1.e-6 * (double)nx * (double)ny * (double)nz * (double)nt / time);
 
   free_data(&ex);
   free_data(&ey);

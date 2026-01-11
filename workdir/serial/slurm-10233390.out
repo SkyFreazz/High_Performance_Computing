@@ -1,0 +1,25 @@
+Weak Scaling Experiment
+-----------------------
+Base Problem Size: 200 x 200 x 200
+[23:02:01] Binding=close, Ranks=1, Grid=200x200x200
+[11-01-2026 23:02:28] Done in 27.161711 secs
+
+[23:02:28] Binding=close, Ranks=2, Grid=282x282x282
+[11-01-2026 23:03:31] Done in 63.016676 secs
+
+[23:03:31] Binding=close, Ranks=4, Grid=400x400x400
+[11-01-2026 23:06:35] Done in 183.857633 secs
+
+[23:06:35] Binding=close, Ranks=8, Grid=566x566x566
+[11-01-2026 23:15:25] Done in 529.958247 secs
+
+[23:15:25] Binding=close, Ranks=16, Grid=800x800x800
+[11-01-2026 23:29:34] Done in 848.695843 secs
+
+[23:29:34] Binding=close, Ranks=32, Grid=1132x1132x1132
+[11-01-2026 23:49:05] Done in 1171.105947 secs
+
+[23:49:05] Binding=close, Ranks=64, Grid=1600x1600x1600
+[12-01-2026 00:17:31] Done in 1705.821380 secs
+
+End time: 12-01-2026 00:17:31

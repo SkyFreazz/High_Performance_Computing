@@ -729,7 +729,7 @@ int main(int argc, char **argv)
   double time = GET_TIME() - start;
   if (rank == num_ranks - 1) {
     printf("\nDone: %g seconds (%g MUpdates/s)\n", time,
-         1.e-6 * (double)nx * (double)ny * (double)nt / time);
+         1.e-6 * (double)nx * (double)ny * (double)nz * (double)nt / time);
   }
 
   free_data(&ex);

@@ -1,0 +1,32 @@
+Job info
+--------
+
+    Job ID: 10233388
+ Node list: nic5-w072
+Start time: 11-01-2026 22:55:19
+
+Scaling experiment
+------------------
+
+[11-01-2026 22:55:19] Running with binding=close, numranks=1, workdir=strong_mpi_close_1nodes_1
+[11-01-2026 22:56:46] Done in 86.393807 secs
+
+[11-01-2026 22:56:46] Running with binding=close, numranks=2, workdir=strong_mpi_close_1nodes_2
+[11-01-2026 22:58:01] Done in 75.244193 secs
+
+[11-01-2026 22:58:01] Running with binding=close, numranks=4, workdir=strong_mpi_close_1nodes_4
+[11-01-2026 22:59:19] Done in 78.529240 secs
+
+[11-01-2026 22:59:19] Running with binding=close, numranks=8, workdir=strong_mpi_close_1nodes_8
+[11-01-2026 23:00:42] Done in 82.091084 secs
+
+[11-01-2026 23:00:42] Running with binding=close, numranks=16, workdir=strong_mpi_close_1nodes_16
+[11-01-2026 23:01:24] Done in 42.181643 secs
+
+[11-01-2026 23:01:24] Running with binding=close, numranks=32, workdir=strong_mpi_close_1nodes_32
+[11-01-2026 23:01:47] Done in 22.770822 secs
+
+[11-01-2026 23:01:47] Running with binding=close, numranks=64, workdir=strong_mpi_close_1nodes_64
+[11-01-2026 23:02:00] Done in 13.640871 secs
+
+End time: 11-01-2026 23:02:00

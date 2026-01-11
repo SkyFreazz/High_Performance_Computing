@@ -169,7 +169,7 @@ int main(int argc, char **argv)
     break;
   case 2: // larger size problem, usable for initial scaling tests
     dx = dy = dz = (3.e8 / 2.4e9) / 40.; // wavelength / 40
-    nx = ny = nz = 5000;
+    nx = ny = nz = 300;
     dt = 0.5 / (3.e8 * sqrt(1. / (dx * dx) + 1. / (dy * dy) + 1. / (dz * dz))); // cfl / 2
     nt = 500;
     sampling_rate = 5; // don't save results

@@ -1,0 +1,46 @@
+Weak Scaling Experiment
+-----------------------
+Base Problem Size: 200 x 200 x 200
+[12:46:32] Binding=close, Ranks=1, Grid=200x200x200
+[11-01-2026 12:47:00] Done in 27.050472 secs
+
+[12:47:00] Binding=close, Ranks=2, Grid=282x282x282
+[11-01-2026 12:48:02] Done in 62.806934 secs
+
+[12:48:02] Binding=close, Ranks=4, Grid=400x400x400
+[11-01-2026 12:51:06] Done in 183.402977 secs
+
+[12:51:06] Binding=close, Ranks=8, Grid=566x566x566
+[11-01-2026 12:59:56] Done in 529.728515 secs
+
+[12:59:56] Binding=close, Ranks=16, Grid=800x800x800
+[11-01-2026 13:14:05] Done in 849.628367 secs
+
+[13:14:05] Binding=close, Ranks=32, Grid=1132x1132x1132
+[11-01-2026 13:33:35] Done in 1170.118984 secs
+
+[13:33:36] Binding=close, Ranks=64, Grid=1600x1600x1600
+[11-01-2026 14:02:02] Done in 1706.345384 secs
+
+[14:02:02] Binding=spread, Ranks=1, Grid=200x200x200
+[11-01-2026 14:02:29] Done in 27.247654 secs
+
+[14:02:29] Binding=spread, Ranks=2, Grid=282x282x282
+[11-01-2026 14:03:07] Done in 37.604716 secs
+
+[14:03:07] Binding=spread, Ranks=4, Grid=400x400x400
+[11-01-2026 14:04:00] Done in 52.840667 secs
+
+[14:04:00] Binding=spread, Ranks=8, Grid=566x566x566
+[11-01-2026 14:05:17] Done in 77.014484 secs
+
+[14:05:17] Binding=spread, Ranks=16, Grid=800x800x800
+[11-01-2026 14:08:16] Done in 179.080606 secs
+
+[14:08:16] Binding=spread, Ranks=32, Grid=1132x1132x1132
+[11-01-2026 14:16:55] Done in 518.668688 secs
+
+[14:16:55] Binding=spread, Ranks=64, Grid=1600x1600x1600
+[11-01-2026 14:45:21] Done in 1706.461302 secs
+
+End time: 11-01-2026 14:45:21

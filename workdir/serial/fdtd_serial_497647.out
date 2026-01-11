@@ -1,0 +1,5 @@
+Solving problem 2:
+ - space 0.9375m x 0.9375m x 0.9375m (dx=0.003125, dy=0.003125, dz=0.003125; nx=300, ny=300, nz=300)
+ - time 1.84142e-09s (dt=3.68285e-12, nt=500)
+
+Done: 28.3045 seconds (476.955 MUpdates/s)
